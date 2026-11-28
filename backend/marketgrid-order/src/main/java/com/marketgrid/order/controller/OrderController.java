@@ -1,6 +1,7 @@
 package com.marketgrid.order.controller;
 
 import com.marketgrid.order.config.JwtUtil;
+import com.marketgrid.order.dto.ApiResponse;
 import com.marketgrid.order.entity.Order;
 import com.marketgrid.order.service.OrderService;
 import jakarta.servlet.http.HttpServletRequest;
@@ -9,6 +10,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.client.RestClient;
 
+import java.util.List;
 import java.util.Map;
 
 @RestController
@@ -36,65 +38,65 @@ public class OrderController {
     @SuppressWarnings("unchecked")
     private Long getUserIdForEmail(String email, HttpServletRequest request) {
         try {
-            Map<String, Object> user = userClient.get()
+            ApiResponse<Map<String, Object>> response = userClient.get()
                     .uri("/users/by-email?email={email}", email)
                     .header("Authorization", request.getHeader("Authorization"))
                     .retrieve()
-                    .body(Map.class);
-            if (user != null && user.containsKey("id")) {
-                return Long.valueOf(user.get("id").toString());
+                    .body(ApiResponse.class);
+            if (response != null && response.getData() != null && response.getData().containsKey("id")) {
+                return Long.valueOf(response.getData().get("id").toString());
             }
         } catch (Exception e) {
+            try {
+                Map<String, Object> user = userClient.get()
+                        .uri("/users/by-email?email={email}", email)
+                        .header("Authorization", request.getHeader("Authorization"))
+                        .retrieve()
+                        .body(Map.class);
+                if (user != null && user.containsKey("id")) {
+                    return Long.valueOf(user.get("id").toString());
+                }
+            } catch (Exception ignored) {}
             throw new RuntimeException("Could not verify user identity");
         }
         throw new RuntimeException("No user profile found for this account");
     }
 
     @PostMapping
-    public ResponseEntity<?> createOrder(@RequestBody Order order, HttpServletRequest request) {
-        try {
-            String email = getAuthenticatedEmail(request);
-            Long myUserId = getUserIdForEmail(email, request);
+    public ResponseEntity<ApiResponse<Order>> createOrder(@RequestBody Order order, HttpServletRequest request) {
+        String email = getAuthenticatedEmail(request);
+        Long myUserId = getUserIdForEmail(email, request);
+        order.setUserId(myUserId);
 
-            // Force userId to authenticated user's id
-            order.setUserId(myUserId);
-
-            Order savedOrder = orderService.createOrder(order);
-            return ResponseEntity.ok(savedOrder);
-        } catch (Exception e) {
-            return ResponseEntity.badRequest().body(Map.of("error", e.getMessage()));
-        }
+        Order savedOrder = orderService.createOrder(order);
+        return ResponseEntity.status(HttpStatus.CREATED)
+                .body(ApiResponse.success("Order placed successfully", savedOrder));
     }
 
     @GetMapping("/{id}")
-    public ResponseEntity<?> getOrder(@PathVariable Long id, HttpServletRequest request) {
-        try {
-            String email = getAuthenticatedEmail(request);
-            Long myUserId = getUserIdForEmail(email, request);
+    public ResponseEntity<ApiResponse<Order>> getOrder(@PathVariable Long id, HttpServletRequest request) {
+        String email = getAuthenticatedEmail(request);
+        Long myUserId = getUserIdForEmail(email, request);
 
-            Order order = orderService.getOrderById(id);
-            if (!order.getUserId().equals(myUserId)) {
-                return ResponseEntity.status(HttpStatus.FORBIDDEN).body(Map.of("error", "Access denied"));
-            }
-
-            return ResponseEntity.ok(order);
-        } catch (Exception e) {
-            if ("Access denied".equals(e.getMessage())) {
-                return ResponseEntity.status(HttpStatus.FORBIDDEN).body(Map.of("error", e.getMessage()));
-            }
-            return ResponseEntity.badRequest().body(Map.of("error", e.getMessage()));
+        Order order = orderService.getOrderById(id);
+        if (!order.getUserId().equals(myUserId)) {
+            throw new RuntimeException("Access denied");
         }
+
+        return ResponseEntity.ok(ApiResponse.success(order));
     }
 
     @GetMapping
-    public ResponseEntity<?> getMyOrders(HttpServletRequest request) {
-        try {
-            String email = getAuthenticatedEmail(request);
-            Long myUserId = getUserIdForEmail(email, request);
+    public ResponseEntity<ApiResponse<List<Order>>> getMyOrders(
+            @RequestParam(required = false) String status,
+            HttpServletRequest request) {
+        String email = getAuthenticatedEmail(request);
+        Long myUserId = getUserIdForEmail(email, request);
 
-            return ResponseEntity.ok(orderService.getOrdersByUserId(myUserId));
-        } catch (Exception e) {
-            return ResponseEntity.badRequest().body(Map.of("error", e.getMessage()));
-        }
+        List<Order> orders = (status != null && !status.isBlank())
+                ? orderService.getOrdersByUserIdAndStatus(myUserId, status)
+                : orderService.getOrdersByUserId(myUserId);
+
+        return ResponseEntity.ok(ApiResponse.success(orders));
     }
 }

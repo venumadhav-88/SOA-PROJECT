@@ -1,16 +1,17 @@
 package com.marketgrid.order.service;
 
 import com.marketgrid.order.entity.Order;
+import com.marketgrid.order.entity.OrderItem;
 import com.marketgrid.order.repository.OrderRepository;
 import io.github.resilience4j.circuitbreaker.annotation.CircuitBreaker;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.client.HttpClientErrorException;
 import org.springframework.web.client.RestClient;
-import org.springframework.web.client.RestClientException;
 
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.HashMap;
 
 @Service
 public class OrderService {
@@ -24,20 +25,30 @@ public class OrderService {
     }
 
     @CircuitBreaker(name = "productService", fallbackMethod = "productServiceFallback")
+    @Transactional
     @SuppressWarnings("unchecked")
     public Order createOrder(Order orderRequest) {
         if (orderRequest.getQuantity() == null || orderRequest.getQuantity() <= 0) {
             throw new RuntimeException("Quantity must be greater than 0");
         }
 
-        // 1. Get Product
-        Map<String, Object> product;
+        // 1. Fetch Product
+        Map<String, Object> product = null;
         try {
-            product = restClient.get()
+            Map<String, Object> body = restClient.get()
                     .uri("/products/{id}", orderRequest.getProductId())
                     .retrieve()
                     .body(Map.class);
+            if (body != null && body.containsKey("data") && body.get("data") instanceof Map) {
+                product = (Map<String, Object>) body.get("data");
+            } else {
+                product = body;
+            }
         } catch (HttpClientErrorException.NotFound | HttpClientErrorException.BadRequest e) {
+            throw new RuntimeException("Product with id " + orderRequest.getProductId() + " not found");
+        }
+
+        if (product == null || !product.containsKey("price")) {
             throw new RuntimeException("Product with id " + orderRequest.getProductId() + " not found");
         }
 
@@ -62,17 +73,22 @@ public class OrderService {
             throw new RuntimeException("Failed to reduce stock");
         }
 
-        // 4. Save Order
+        // 4. Save Order and relational OrderItem
         Order order = new Order();
         order.setUserId(orderRequest.getUserId());
         order.setProductId(orderRequest.getProductId());
-        order.setProductName((String) product.get("name"));
+        String prodName = (String) product.get("name");
+        order.setProductName(prodName);
         
         Double price = Double.valueOf(product.get("price").toString());
         order.setPrice(price);
         order.setQuantity(orderRequest.getQuantity());
         order.setTotalPrice(price * orderRequest.getQuantity());
         order.setStatus("PLACED");
+
+        // Add child entity with relationship
+        OrderItem item = new OrderItem(orderRequest.getProductId(), prodName, orderRequest.getQuantity(), price);
+        order.addItem(item);
 
         return orderRepository.save(order);
     }
@@ -87,11 +103,18 @@ public class OrderService {
         throw new RuntimeException("Product Service is currently unavailable");
     }
 
+    @Transactional(readOnly = true)
     public Order getOrderById(Long id) {
         return orderRepository.findById(id).orElseThrow(() -> new RuntimeException("Order not found"));
     }
 
+    @Transactional(readOnly = true)
     public List<Order> getOrdersByUserId(Long userId) {
-        return orderRepository.findByUserId(userId);
+        return orderRepository.findByUserIdOrderByCreatedAtDesc(userId);
+    }
+
+    @Transactional(readOnly = true)
+    public List<Order> getOrdersByUserIdAndStatus(Long userId, String status) {
+        return orderRepository.findByUserIdAndStatus(userId, status);
     }
 }
