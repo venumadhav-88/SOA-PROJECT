@@ -89,18 +89,26 @@ public class SecurityConfig {
                         .pathMatchers(HttpMethod.POST, "/users/signup", "/users/login").permitAll()
                         .pathMatchers(HttpMethod.GET, "/products", "/products/**").permitAll()
                         
-                        // Product endpoints requiring VENDOR
-                        .pathMatchers(HttpMethod.POST, "/products", "/products/**").hasAuthority("VENDOR")
-                        .pathMatchers(HttpMethod.PUT, "/products", "/products/**").hasAuthority("VENDOR")
-                        .pathMatchers(HttpMethod.DELETE, "/products", "/products/**").hasAuthority("VENDOR")
+                        // Product endpoints allowing VENDOR or ADMIN
+                        .pathMatchers(HttpMethod.POST, "/products", "/products/**").hasAnyAuthority("ADMIN", "VENDOR")
+                        .pathMatchers(HttpMethod.PUT, "/products", "/products/**").hasAnyAuthority("ADMIN", "VENDOR")
+                        .pathMatchers(HttpMethod.DELETE, "/products", "/products/**").hasAnyAuthority("ADMIN", "VENDOR")
                         
-                        // Vendor endpoints requiring VENDOR or ADMIN
+                        // Vendor endpoints allowing VENDOR or ADMIN
                         .pathMatchers(HttpMethod.GET, "/vendors").hasAnyAuthority("ADMIN", "VENDOR")
                         .pathMatchers(HttpMethod.DELETE, "/vendors/**").hasAnyAuthority("ADMIN", "VENDOR")
-                        .pathMatchers("/vendors/**").hasAuthority("VENDOR")
+                        .pathMatchers(HttpMethod.PUT, "/vendors/**").hasAnyAuthority("ADMIN", "VENDOR")
+                        .pathMatchers("/vendors/**").hasAnyAuthority("ADMIN", "VENDOR")
                         
-                        // Order endpoints requiring USER
-                        .pathMatchers("/orders/**").hasAuthority("USER")
+                        // Order endpoints allowing USER or ADMIN
+                        .pathMatchers(HttpMethod.DELETE, "/orders/**").hasAuthority("ADMIN")
+                        .pathMatchers(HttpMethod.PUT, "/orders/**").hasAuthority("ADMIN")
+                        .pathMatchers("/orders/**").hasAnyAuthority("ADMIN", "USER")
+                        
+                        // Master Admin User Management
+                        .pathMatchers(HttpMethod.GET, "/users").hasAuthority("ADMIN")
+                        .pathMatchers(HttpMethod.PUT, "/users/**").hasAuthority("ADMIN")
+                        .pathMatchers(HttpMethod.DELETE, "/users/**").hasAuthority("ADMIN")
                         
                         // All other endpoints require authentication
                         .anyExchange().authenticated()

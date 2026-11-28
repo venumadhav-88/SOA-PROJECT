@@ -34,6 +34,31 @@ export const api = {
     return res.json();
   },
 
+  // Master Admin User Management
+  getAllUsers: async () => {
+    const res = await fetch(`${API_BASE}/users`, { headers: getHeaders() });
+    return res.json();
+  },
+  getUserById: async (id) => {
+    const res = await fetch(`${API_BASE}/users/${id}`, { headers: getHeaders() });
+    return res.json();
+  },
+  updateUser: async (id, userData) => {
+    const res = await fetch(`${API_BASE}/users/${id}`, {
+      method: 'PUT',
+      headers: getHeaders(),
+      body: JSON.stringify(userData)
+    });
+    return res.json();
+  },
+  deleteUser: async (id) => {
+    const res = await fetch(`${API_BASE}/users/${id}`, {
+      method: 'DELETE',
+      headers: getHeaders()
+    });
+    return res.json();
+  },
+
   // Products Service
   getProducts: async (search = '', category = '') => {
     let url = `${API_BASE}/products`;
@@ -100,6 +125,14 @@ export const api = {
     const res = await fetch(url, { headers: getHeaders() });
     return res.json();
   },
+  updateVendor: async (id, vendorData) => {
+    const res = await fetch(`${API_BASE}/vendors/${id}`, {
+      method: 'PUT',
+      headers: getHeaders(),
+      body: JSON.stringify(vendorData)
+    });
+    return res.json();
+  },
   deleteVendor: async (id) => {
     const res = await fetch(`${API_BASE}/vendors/${id}`, {
       method: 'DELETE',
@@ -125,6 +158,21 @@ export const api = {
   },
   getOrderById: async (id) => {
     const res = await fetch(`${API_BASE}/orders/${id}`, {
+      headers: getHeaders()
+    });
+    return res.json();
+  },
+  updateOrderStatus: async (id, status) => {
+    const res = await fetch(`${API_BASE}/orders/${id}/status`, {
+      method: 'PUT',
+      headers: getHeaders(),
+      body: JSON.stringify({ status })
+    });
+    return res.json();
+  },
+  deleteOrder: async (id) => {
+    const res = await fetch(`${API_BASE}/orders/${id}`, {
+      method: 'DELETE',
       headers: getHeaders()
     });
     return res.json();

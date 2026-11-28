@@ -47,7 +47,6 @@ public class ProductController {
                 return Long.valueOf(response.getData().get("id").toString());
             }
         } catch (Exception e) {
-            // Fallback attempt with direct Map in case older response shape is returned
             try {
                 Map<String, Object> vendor = vendorClient.get()
                         .uri("/vendors/by-email?email={email}", email)
@@ -64,9 +63,21 @@ public class ProductController {
 
     @PostMapping
     public ResponseEntity<ApiResponse<Product>> createProduct(@Valid @RequestBody Product product, HttpServletRequest request) {
-        String email = getAuthenticatedEmail(request);
-        Long myVendorId = getVendorIdForEmail(email);
-        product.setVendorId(myVendorId);
+        String header = request.getHeader("Authorization");
+        if (header == null || !header.startsWith("Bearer ")) {
+            throw new RuntimeException("No valid token found");
+        }
+        String token = header.substring(7);
+        String role = jwtUtil.getRoleFromToken(token);
+
+        // If ADMIN, allow specifying any vendorId (or default to 1)
+        if ("ADMIN".equalsIgnoreCase(role)) {
+            if (product.getVendorId() == null) product.setVendorId(1L);
+        } else {
+            String email = jwtUtil.getEmailFromToken(token);
+            Long myVendorId = getVendorIdForEmail(email);
+            product.setVendorId(myVendorId);
+        }
 
         Product saved = productService.createProduct(product);
         return ResponseEntity.status(HttpStatus.CREATED)
@@ -108,13 +119,21 @@ public class ProductController {
     }
 
     @PutMapping("/{id}")
-    public ResponseEntity<ApiResponse<Product>> updateProduct(@PathVariable Long id, @Valid @RequestBody Product product, HttpServletRequest request) {
-        String email = getAuthenticatedEmail(request);
-        Long myVendorId = getVendorIdForEmail(email);
+    public ResponseEntity<ApiResponse<Product>> updateProduct(@PathVariable Long id, @RequestBody Product product, HttpServletRequest request) {
+        String header = request.getHeader("Authorization");
+        if (header == null || !header.startsWith("Bearer ")) {
+            throw new RuntimeException("No valid token found");
+        }
+        String token = header.substring(7);
+        String role = jwtUtil.getRoleFromToken(token);
 
-        Product existing = productService.getProductById(id);
-        if (!existing.getVendorId().equals(myVendorId)) {
-            throw new RuntimeException("Access denied");
+        if (!"ADMIN".equalsIgnoreCase(role)) {
+            String email = jwtUtil.getEmailFromToken(token);
+            Long myVendorId = getVendorIdForEmail(email);
+            Product existing = productService.getProductById(id);
+            if (!existing.getVendorId().equals(myVendorId)) {
+                throw new RuntimeException("Access denied");
+            }
         }
 
         Product updated = productService.updateProduct(id, product);
@@ -123,12 +142,20 @@ public class ProductController {
 
     @DeleteMapping("/{id}")
     public ResponseEntity<ApiResponse<Void>> deleteProduct(@PathVariable Long id, HttpServletRequest request) {
-        String email = getAuthenticatedEmail(request);
-        Long myVendorId = getVendorIdForEmail(email);
+        String header = request.getHeader("Authorization");
+        if (header == null || !header.startsWith("Bearer ")) {
+            throw new RuntimeException("No valid token found");
+        }
+        String token = header.substring(7);
+        String role = jwtUtil.getRoleFromToken(token);
 
-        Product existing = productService.getProductById(id);
-        if (!existing.getVendorId().equals(myVendorId)) {
-            throw new RuntimeException("Access denied");
+        if (!"ADMIN".equalsIgnoreCase(role)) {
+            String email = jwtUtil.getEmailFromToken(token);
+            Long myVendorId = getVendorIdForEmail(email);
+            Product existing = productService.getProductById(id);
+            if (!existing.getVendorId().equals(myVendorId)) {
+                throw new RuntimeException("Access denied");
+            }
         }
 
         productService.deleteProduct(id);
@@ -139,11 +166,19 @@ public class ProductController {
     public ResponseEntity<ApiResponse<Product>> reduceStock(@PathVariable Long id, @RequestBody Map<String, Integer> body, HttpServletRequest request) {
         String internalHeader = request.getHeader("X-Internal-Service");
         if (!"order-service".equals(internalHeader)) {
-            String email = getAuthenticatedEmail(request);
-            Long myVendorId = getVendorIdForEmail(email);
-
-            Product existing = productService.getProductById(id);
-            if (!existing.getVendorId().equals(myVendorId)) {
+            String header = request.getHeader("Authorization");
+            if (header != null && header.startsWith("Bearer ")) {
+                String token = header.substring(7);
+                String role = jwtUtil.getRoleFromToken(token);
+                if (!"ADMIN".equalsIgnoreCase(role)) {
+                    String email = jwtUtil.getEmailFromToken(token);
+                    Long myVendorId = getVendorIdForEmail(email);
+                    Product existing = productService.getProductById(id);
+                    if (!existing.getVendorId().equals(myVendorId)) {
+                        throw new RuntimeException("Access denied");
+                    }
+                }
+            } else {
                 throw new RuntimeException("Access denied");
             }
         }

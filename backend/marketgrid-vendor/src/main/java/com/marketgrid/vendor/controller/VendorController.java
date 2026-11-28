@@ -72,7 +72,18 @@ public class VendorController {
 
     @GetMapping("/{id}")
     public ResponseEntity<ApiResponse<Vendor>> getVendor(@PathVariable Long id, HttpServletRequest request) {
-        String email = getAuthenticatedEmail(request);
+        String header = request.getHeader("Authorization");
+        if (header == null || !header.startsWith("Bearer ")) {
+            throw new RuntimeException("No valid token found");
+        }
+        String token = header.substring(7);
+        String role = jwtUtil.getRoleFromToken(token);
+
+        if ("ADMIN".equalsIgnoreCase(role)) {
+            return ResponseEntity.ok(ApiResponse.success(vendorService.getVendorById(id)));
+        }
+
+        String email = jwtUtil.getEmailFromToken(token);
         Long myVendorId = getAuthenticatedVendorId(email);
 
         if (!myVendorId.equals(id)) {
@@ -81,6 +92,30 @@ public class VendorController {
 
         Vendor vendor = vendorService.getVendorById(id);
         return ResponseEntity.ok(ApiResponse.success(vendor));
+    }
+
+    @PutMapping("/{id}")
+    public ResponseEntity<ApiResponse<Vendor>> updateVendor(
+            @PathVariable Long id,
+            @RequestBody Vendor updateDetails,
+            HttpServletRequest request) {
+        String header = request.getHeader("Authorization");
+        if (header == null || !header.startsWith("Bearer ")) {
+            throw new RuntimeException("No valid token found");
+        }
+        String token = header.substring(7);
+        String role = jwtUtil.getRoleFromToken(token);
+
+        if (!"ADMIN".equalsIgnoreCase(role)) {
+            String email = jwtUtil.getEmailFromToken(token);
+            Long myVendorId = getAuthenticatedVendorId(email);
+            if (!myVendorId.equals(id)) {
+                throw new RuntimeException("Access denied");
+            }
+        }
+
+        Vendor updated = vendorService.updateVendor(id, updateDetails);
+        return ResponseEntity.ok(ApiResponse.success("Vendor updated successfully", updated));
     }
 
     @GetMapping("/by-email")

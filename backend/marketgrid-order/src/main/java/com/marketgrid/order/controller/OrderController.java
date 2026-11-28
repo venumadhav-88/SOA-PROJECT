@@ -64,9 +64,20 @@ public class OrderController {
 
     @PostMapping
     public ResponseEntity<ApiResponse<Order>> createOrder(@RequestBody Order order, HttpServletRequest request) {
-        String email = getAuthenticatedEmail(request);
-        Long myUserId = getUserIdForEmail(email, request);
-        order.setUserId(myUserId);
+        String header = request.getHeader("Authorization");
+        if (header == null || !header.startsWith("Bearer ")) {
+            throw new RuntimeException("No valid token found");
+        }
+        String token = header.substring(7);
+        String role = jwtUtil.getRoleFromToken(token);
+
+        if ("ADMIN".equalsIgnoreCase(role)) {
+            if (order.getUserId() == null) order.setUserId(1L);
+        } else {
+            String email = jwtUtil.getEmailFromToken(token);
+            Long myUserId = getUserIdForEmail(email, request);
+            order.setUserId(myUserId);
+        }
 
         Order savedOrder = orderService.createOrder(order);
         return ResponseEntity.status(HttpStatus.CREATED)
@@ -75,22 +86,42 @@ public class OrderController {
 
     @GetMapping("/{id}")
     public ResponseEntity<ApiResponse<Order>> getOrder(@PathVariable Long id, HttpServletRequest request) {
-        String email = getAuthenticatedEmail(request);
-        Long myUserId = getUserIdForEmail(email, request);
+        String header = request.getHeader("Authorization");
+        if (header == null || !header.startsWith("Bearer ")) {
+            throw new RuntimeException("No valid token found");
+        }
+        String token = header.substring(7);
+        String role = jwtUtil.getRoleFromToken(token);
 
         Order order = orderService.getOrderById(id);
-        if (!order.getUserId().equals(myUserId)) {
-            throw new RuntimeException("Access denied");
+
+        if (!"ADMIN".equalsIgnoreCase(role)) {
+            String email = jwtUtil.getEmailFromToken(token);
+            Long myUserId = getUserIdForEmail(email, request);
+            if (!order.getUserId().equals(myUserId)) {
+                throw new RuntimeException("Access denied");
+            }
         }
 
         return ResponseEntity.ok(ApiResponse.success(order));
     }
 
     @GetMapping
-    public ResponseEntity<ApiResponse<List<Order>>> getMyOrders(
+    public ResponseEntity<ApiResponse<List<Order>>> getOrders(
             @RequestParam(required = false) String status,
             HttpServletRequest request) {
-        String email = getAuthenticatedEmail(request);
+        String header = request.getHeader("Authorization");
+        if (header == null || !header.startsWith("Bearer ")) {
+            throw new RuntimeException("No valid token found");
+        }
+        String token = header.substring(7);
+        String role = jwtUtil.getRoleFromToken(token);
+
+        if ("ADMIN".equalsIgnoreCase(role)) {
+            return ResponseEntity.ok(ApiResponse.success(orderService.getAllOrders()));
+        }
+
+        String email = jwtUtil.getEmailFromToken(token);
         Long myUserId = getUserIdForEmail(email, request);
 
         List<Order> orders = (status != null && !status.isBlank())
@@ -98,5 +129,43 @@ public class OrderController {
                 : orderService.getOrdersByUserId(myUserId);
 
         return ResponseEntity.ok(ApiResponse.success(orders));
+    }
+
+    @PutMapping("/{id}/status")
+    public ResponseEntity<ApiResponse<Order>> updateOrderStatus(
+            @PathVariable Long id,
+            @RequestBody Map<String, String> body,
+            HttpServletRequest request) {
+        String header = request.getHeader("Authorization");
+        if (header == null || !header.startsWith("Bearer ")) {
+            throw new RuntimeException("No valid token found");
+        }
+        String token = header.substring(7);
+        String role = jwtUtil.getRoleFromToken(token);
+
+        if (!"ADMIN".equalsIgnoreCase(role)) {
+            throw new RuntimeException("Access denied: Only Master Admin can modify order status");
+        }
+
+        String status = body.getOrDefault("status", "COMPLETED");
+        Order updated = orderService.updateOrderStatus(id, status);
+        return ResponseEntity.ok(ApiResponse.success("Order status updated", updated));
+    }
+
+    @DeleteMapping("/{id}")
+    public ResponseEntity<ApiResponse<Void>> deleteOrder(@PathVariable Long id, HttpServletRequest request) {
+        String header = request.getHeader("Authorization");
+        if (header == null || !header.startsWith("Bearer ")) {
+            throw new RuntimeException("No valid token found");
+        }
+        String token = header.substring(7);
+        String role = jwtUtil.getRoleFromToken(token);
+
+        if (!"ADMIN".equalsIgnoreCase(role)) {
+            throw new RuntimeException("Access denied: Only Master Admin can delete orders");
+        }
+
+        orderService.deleteOrder(id);
+        return ResponseEntity.ok(ApiResponse.success("Order deleted successfully", null));
     }
 }

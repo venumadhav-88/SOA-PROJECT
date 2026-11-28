@@ -45,6 +45,24 @@ public class VendorService {
     }
 
     @Transactional
+    public Vendor updateVendor(Long id, Vendor update) {
+        Vendor existing = getVendorById(id);
+        if (update.getName() != null && !update.getName().isBlank()) {
+            existing.setName(update.getName());
+        }
+        if (update.getEmail() != null && !update.getEmail().isBlank()) {
+            if (!existing.getEmail().equalsIgnoreCase(update.getEmail()) && vendorRepository.existsByEmail(update.getEmail())) {
+                throw new RuntimeException("Email already taken by another vendor");
+            }
+            existing.setEmail(update.getEmail());
+        }
+        if (update.getAddress() != null) {
+            existing.setAddress(update.getAddress());
+        }
+        return vendorRepository.save(existing);
+    }
+
+    @Transactional
     public void deleteVendor(Long id) {
         if (!vendorRepository.existsById(id)) {
             throw new RuntimeException("Vendor not found");

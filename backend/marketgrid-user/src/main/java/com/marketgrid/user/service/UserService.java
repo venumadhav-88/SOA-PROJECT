@@ -7,6 +7,7 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.util.List;
 import java.util.Optional;
 
 @Service
@@ -46,5 +47,44 @@ public class UserService {
     @Transactional(readOnly = true)
     public User getUserByEmail(String email) {
         return userRepository.findByEmail(email).orElseThrow(() -> new RuntimeException("User not found"));
+    }
+
+    @Transactional(readOnly = true)
+    public List<User> getAllUsers() {
+        return userRepository.findAll();
+    }
+
+    @Transactional(readOnly = true)
+    public User getUserById(Long id) {
+        return userRepository.findById(id).orElseThrow(() -> new RuntimeException("User not found"));
+    }
+
+    @Transactional
+    public User updateUser(Long id, User updateDetails) {
+        User existing = getUserById(id);
+        if (updateDetails.getName() != null && !updateDetails.getName().isBlank()) {
+            existing.setName(updateDetails.getName());
+        }
+        if (updateDetails.getEmail() != null && !updateDetails.getEmail().isBlank()) {
+            if (!existing.getEmail().equalsIgnoreCase(updateDetails.getEmail()) && userRepository.existsByEmail(updateDetails.getEmail())) {
+                throw new RuntimeException("Email already taken by another user");
+            }
+            existing.setEmail(updateDetails.getEmail());
+        }
+        if (updateDetails.getPassword() != null && !updateDetails.getPassword().isBlank()) {
+            existing.setPassword(passwordEncoder.encode(updateDetails.getPassword()));
+        }
+        if (updateDetails.getRole() != null && !updateDetails.getRole().isBlank()) {
+            existing.setRole(updateDetails.getRole().toUpperCase());
+        }
+        return userRepository.save(existing);
+    }
+
+    @Transactional
+    public void deleteUser(Long id) {
+        if (!userRepository.existsById(id)) {
+            throw new RuntimeException("User not found");
+        }
+        userRepository.deleteById(id);
     }
 }

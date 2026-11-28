@@ -109,6 +109,11 @@ public class OrderService {
     }
 
     @Transactional(readOnly = true)
+    public List<Order> getAllOrders() {
+        return orderRepository.findAll();
+    }
+
+    @Transactional(readOnly = true)
     public List<Order> getOrdersByUserId(Long userId) {
         return orderRepository.findByUserIdOrderByCreatedAtDesc(userId);
     }
@@ -116,5 +121,20 @@ public class OrderService {
     @Transactional(readOnly = true)
     public List<Order> getOrdersByUserIdAndStatus(Long userId, String status) {
         return orderRepository.findByUserIdAndStatus(userId, status);
+    }
+
+    @Transactional
+    public Order updateOrderStatus(Long id, String status) {
+        Order order = getOrderById(id);
+        order.setStatus(status.toUpperCase());
+        return orderRepository.save(order);
+    }
+
+    @Transactional
+    public void deleteOrder(Long id) {
+        if (!orderRepository.existsById(id)) {
+            throw new RuntimeException("Order not found");
+        }
+        orderRepository.deleteById(id);
     }
 }
