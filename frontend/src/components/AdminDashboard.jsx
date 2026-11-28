@@ -152,6 +152,7 @@ export default function AdminDashboard({ user, notify, health }) {
       const payload = {
         name: productForm.name,
         category: productForm.category,
+        imageUrl: productForm.imageUrl,
         price: parseFloat(productForm.price),
         quantity: parseInt(productForm.quantity)
       };
@@ -869,7 +870,26 @@ export default function AdminDashboard({ user, notify, health }) {
                       pagedProducts.map(p => (
                         <tr key={p.id}>
                           <td style={{ fontFamily: 'var(--font-mono)', color: 'var(--blue-400)', fontWeight: 700 }}>#{p.id}</td>
-                          <td style={{ fontWeight: 700 }}>{p.name}</td>
+                          <td style={{ fontWeight: 700 }}>
+                            <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+                              {p.imageUrl && (
+                                <img
+                                  src={p.imageUrl}
+                                  alt={p.name}
+                                  style={{
+                                    width: '36px',
+                                    height: '36px',
+                                    borderRadius: '6px',
+                                    objectFit: 'cover',
+                                    border: '1px solid var(--border-subtle)',
+                                    backgroundColor: 'var(--bg-elevated)',
+                                    flexShrink: 0
+                                  }}
+                                />
+                              )}
+                              <span>{p.name}</span>
+                            </div>
+                          </td>
                           <td><span className="badge badge-violet">{p.category || 'General'}</span></td>
                           <td style={{ fontWeight: 800 }}>${p.price?.toFixed(2)}</td>
                           <td style={{ fontWeight: 700, color: p.quantity > 0 ? 'var(--emerald-400)' : 'var(--rose-400)' }}>
@@ -886,6 +906,7 @@ export default function AdminDashboard({ user, notify, health }) {
                                   setProductForm({
                                     name: p.name,
                                     category: p.category || 'Electronics',
+                                    imageUrl: p.imageUrl || '',
                                     price: p.price,
                                     quantity: p.quantity,
                                     vendorId: p.vendorId
@@ -1137,10 +1158,14 @@ export default function AdminDashboard({ user, notify, health }) {
               <label style={{ fontSize: '12px', fontWeight: 600, color: 'var(--text-secondary)', display: 'block', marginBottom: '6px' }}>Category</label>
               <select value={productForm.category} onChange={e => setProductForm({ ...productForm, category: e.target.value })}>
                 <option value="Electronics">Electronics</option>
-                <option value="Clothing">Clothing</option>
-                <option value="Home">Home & Kitchen</option>
-                <option value="Books">Books</option>
+                <option value="Computing Accessories">Computing Accessories</option>
+                <option value="Lifestyle">Lifestyle</option>
+                <option value="Home and Appliances">Home and Appliances</option>
               </select>
+            </div>
+            <div>
+              <label style={{ fontSize: '12px', fontWeight: 600, color: 'var(--text-secondary)', display: 'block', marginBottom: '6px' }}>Product Image URL</label>
+              <input value={productForm.imageUrl || ''} onChange={e => setProductForm({ ...productForm, imageUrl: e.target.value })} placeholder="/images/products/..." />
             </div>
             <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px' }}>
               <div>

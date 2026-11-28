@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { 
   Store, Package, PlusCircle, Edit3, Trash2, 
@@ -38,9 +38,12 @@ const CATEGORY_IMAGES = {
 };
 
 const getProductImage = (product) => {
-  const cat = product.category || 'Default';
+  if (product?.imageUrl && product.imageUrl.trim().length > 0) {
+    return product.imageUrl;
+  }
+  const cat = product?.category || 'Default';
   const pool = CATEGORY_IMAGES[cat] || CATEGORY_IMAGES.Default;
-  const idx = Math.abs(Number(product.id) || 0) % pool.length;
+  const idx = Math.abs(Number(product?.id) || 0) % pool.length;
   return pool[idx];
 };
 
@@ -67,6 +70,7 @@ export default function VendorDashboard({ user, notify }) {
     name: '',
     description: '',
     category: 'Electronics',
+    imageUrl: '',
     price: '',
     quantity: ''
   });
@@ -146,6 +150,7 @@ export default function VendorDashboard({ user, notify }) {
           name: productForm.name,
           description: productForm.description,
           category: productForm.category,
+          imageUrl: productForm.imageUrl,
           price: parseFloat(productForm.price),
           quantity: parseInt(productForm.quantity)
         });
@@ -162,13 +167,14 @@ export default function VendorDashboard({ user, notify }) {
           name: productForm.name,
           description: productForm.description,
           category: productForm.category,
+          imageUrl: productForm.imageUrl,
           price: parseFloat(productForm.price),
           quantity: parseInt(productForm.quantity)
         });
         if (res.success) {
           notify(`Published "${productForm.name}" to the marketplace catalog!`);
           setIsProductModalOpen(false);
-          setProductForm({ name: '', description: '', category: 'Electronics', price: '', quantity: '' });
+          setProductForm({ name: '', description: '', category: 'Electronics', imageUrl: '', price: '', quantity: '' });
           loadData();
         } else {
           notify(res.message || 'Failed to publish. Ensure merchant profile is configured.', 'error');
@@ -182,7 +188,7 @@ export default function VendorDashboard({ user, notify }) {
   // Open Modal in Create Mode
   const handleOpenCreateModal = () => {
     setEditingProduct(null);
-    setProductForm({ name: '', description: '', category: 'Electronics', price: '', quantity: '' });
+    setProductForm({ name: '', description: '', category: 'Electronics', imageUrl: '', price: '', quantity: '' });
     setIsProductModalOpen(true);
   };
 
@@ -193,6 +199,7 @@ export default function VendorDashboard({ user, notify }) {
       name: p.name || '',
       description: p.description || '',
       category: p.category || 'Electronics',
+      imageUrl: p.imageUrl || '',
       price: p.price ?? '',
       quantity: p.quantity ?? ''
     });
@@ -269,7 +276,11 @@ export default function VendorDashboard({ user, notify }) {
   }, {});
 
   // Filtered Products
-  const categoriesList = ['All', 'Electronics', 'Clothing', 'Home', 'Books'];
+  const categoriesList = useMemo(() => {
+    const cats = new Set(['Electronics', 'Computing Accessories', 'Lifestyle', 'Home and Appliances']);
+    products.forEach(p => { if (p.category) cats.add(p.category); });
+    return ['All', ...Array.from(cats)];
+  }, [products]);
   const filteredProducts = products.filter(p => {
     const matchesSearch = p.name?.toLowerCase().includes(search.toLowerCase()) ||
                           p.description?.toLowerCase().includes(search.toLowerCase());
@@ -862,10 +873,21 @@ export default function VendorDashboard({ user, notify }) {
               onChange={e => setProductForm({ ...productForm, category: e.target.value })}
             >
               <option value="Electronics">Electronics</option>
-              <option value="Clothing">Clothing</option>
-              <option value="Home">Home & Kitchen</option>
-              <option value="Books">Books</option>
+              <option value="Computing Accessories">Computing Accessories</option>
+              <option value="Lifestyle">Lifestyle</option>
+              <option value="Home and Appliances">Home and Appliances</option>
             </select>
+          </div>
+
+          <div>
+            <label style={{ fontSize: '13px', fontWeight: 600, color: 'var(--text-secondary)', marginBottom: '6px', display: 'block' }}>
+              Product Image URL
+            </label>
+            <input 
+              placeholder="/images/products/example.jpg or https://..." 
+              value={productForm.imageUrl || ''} 
+              onChange={e => setProductForm({ ...productForm, imageUrl: e.target.value })} 
+            />
           </div>
 
           <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '14px' }}>

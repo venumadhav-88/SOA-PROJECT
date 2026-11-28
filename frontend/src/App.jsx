@@ -15,7 +15,7 @@ import AdminDashboard from './components/AdminDashboard';
 export default function App() {
   const [token, setToken] = useState(localStorage.getItem('mg_token') || '');
   const [user, setUser] = useState(null);
-  const [view, setView] = useState('landing'); // 'landing', 'auth-login', 'auth-signup', 'dashboard'
+  const [view, setView] = useState(() => localStorage.getItem('mg_token') ? 'dashboard' : 'landing');
   const [health, setHealth] = useState({ status: 'UP' });
   const [notification, setNotification] = useState(null);
   const [scrolled, setScrolled] = useState(false);
@@ -40,7 +40,7 @@ export default function App() {
     if (token) {
       const decoded = decodeToken(token);
       setUser(decoded);
-      if (decoded && view.startsWith('auth')) {
+      if (decoded && (view.startsWith('auth') || view === 'landing')) {
         setView('dashboard');
       }
     } else {

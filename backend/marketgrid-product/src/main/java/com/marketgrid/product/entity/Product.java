@@ -23,6 +23,9 @@ public class Product {
 
     private String category;
     
+    @Column(name = "image_url", length = 1000)
+    private String imageUrl;
+    
     @NotNull(message = "Price is required")
     @DecimalMin(value = "0.01", message = "Price must be greater than 0")
     private Double price;
@@ -71,6 +74,14 @@ public class Product {
 
     public void setCategory(String category) {
         this.category = category;
+    }
+
+    public String getImageUrl() {
+        return imageUrl;
+    }
+
+    public void setImageUrl(String imageUrl) {
+        this.imageUrl = imageUrl;
     }
 
     public Double getPrice() {

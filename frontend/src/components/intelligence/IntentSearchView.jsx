@@ -306,9 +306,25 @@ export default function IntentSearchView({ onAddToCart, notify }) {
                 position: 'relative'
               }}
             >
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: '16px' }}>
-                <div style={{ flex: 1, minWidth: '280px' }}>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '10px', marginBottom: '6px' }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: '20px' }}>
+                <div style={{ display: 'flex', gap: '16px', flex: 1, minWidth: '280px', alignItems: 'flex-start' }}>
+                  {product.imageUrl && (
+                    <img
+                      src={product.imageUrl}
+                      alt={product.name}
+                      style={{
+                        width: '88px',
+                        height: '88px',
+                        borderRadius: 'var(--r-lg)',
+                        objectFit: 'cover',
+                        border: '1px solid var(--border-subtle)',
+                        backgroundColor: 'var(--bg-elevated)',
+                        flexShrink: 0
+                      }}
+                    />
+                  )}
+                  <div style={{ flex: 1 }}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '10px', marginBottom: '6px' }}>
                     <span style={{
                       display: 'inline-flex',
                       alignItems: 'center',
@@ -349,6 +365,7 @@ export default function IntentSearchView({ onAddToCart, notify }) {
                     "{item.rationale}"
                   </div>
                 </div>
+              </div>
 
                 {/* Right Column: Price & Add to Cart */}
                 <div style={{

@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { 
   ShoppingBag, ShoppingCart, RefreshCw, Package, Search, 
@@ -39,9 +39,12 @@ const CATEGORY_IMAGES = {
 };
 
 const getProductImage = (product) => {
-  const cat = product.category || 'Default';
+  if (product?.imageUrl && product.imageUrl.trim().length > 0) {
+    return product.imageUrl;
+  }
+  const cat = product?.category || 'Default';
   const pool = CATEGORY_IMAGES[cat] || CATEGORY_IMAGES.Default;
-  const idx = Math.abs(Number(product.id) || 0) % pool.length;
+  const idx = Math.abs(Number(product?.id) || 0) % pool.length;
   return pool[idx];
 };
 
@@ -234,7 +237,11 @@ export default function UserDashboard({ user, notify }) {
   };
 
   // Filter & Sort Logic
-  const categoriesList = ['All', 'Electronics', 'Clothing', 'Home', 'Books'];
+  const categoriesList = useMemo(() => {
+    const cats = new Set(['Electronics', 'Computing Accessories', 'Lifestyle', 'Home and Appliances']);
+    products.forEach(p => { if (p.category) cats.add(p.category); });
+    return ['All', ...Array.from(cats)];
+  }, [products]);
 
   let filtered = products.filter(p => {
     const matchesSearch = p.name?.toLowerCase().includes(search.toLowerCase()) || 

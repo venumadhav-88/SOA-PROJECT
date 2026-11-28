@@ -51,6 +51,9 @@ public class ProductService {
         if (updatedProduct.getCategory() != null) {
             existing.setCategory(updatedProduct.getCategory());
         }
+        if (updatedProduct.getImageUrl() != null) {
+            existing.setImageUrl(updatedProduct.getImageUrl());
+        }
         existing.setPrice(updatedProduct.getPrice());
         existing.setQuantity(updatedProduct.getQuantity());
         return productRepository.save(existing);
