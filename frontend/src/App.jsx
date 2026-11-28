@@ -1,7 +1,8 @@
 import React, { useState, useEffect } from 'react';
 import { 
   ShoppingBag, LogIn, LogOut, CheckCircle, AlertTriangle, 
-  Activity, ArrowLeft, Shield, Store, Users, UserCheck, Sparkles 
+  Activity, ArrowLeft, Shield, Store, Users, UserCheck, Sparkles,
+  Menu, X
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { api } from './api';
@@ -17,6 +18,8 @@ export default function App() {
   const [view, setView] = useState('landing'); // 'landing', 'auth-login', 'auth-signup', 'dashboard'
   const [health, setHealth] = useState({ status: 'UP' });
   const [notification, setNotification] = useState(null);
+  const [scrolled, setScrolled] = useState(false);
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
   const notify = (message, type = 'success') => {
     setNotification({ message, type });
@@ -46,6 +49,19 @@ export default function App() {
     }
   }, [token]);
 
+  // Track scroll position for navbar transparency and glass intensification
+  useEffect(() => {
+    const handleScroll = () => {
+      if (window.scrollY > 30) {
+        setScrolled(true);
+      } else {
+        setScrolled(false);
+      }
+    };
+    window.addEventListener('scroll', handleScroll);
+    return () => window.removeEventListener('scroll', handleScroll);
+  }, []);
+
   // Health poll
   useEffect(() => {
     const check = async () => {
@@ -62,6 +78,7 @@ export default function App() {
     setToken('');
     setUser(null);
     setView('landing');
+    setMobileMenuOpen(false);
     notify('Logged out successfully');
   };
 
@@ -71,23 +88,42 @@ export default function App() {
     const decoded = decodeToken(newToken);
     setUser(decoded);
     setView('dashboard');
+    setMobileMenuOpen(false);
     notify(`Welcome back, ${decoded?.email}!`);
   };
 
   return (
     <div style={{ minHeight: '100vh', display: 'flex', flexDirection: 'column', backgroundColor: 'var(--bg-void)' }}>
-      {/* Top Sticky Glass Navigation */}
-      <header className="glass-nav" style={{ padding: '16px 36px', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+      
+      {/* Premium Sticky Responsive Navigation Bar */}
+      <header 
+        style={{ 
+          position: 'sticky', 
+          top: 0, 
+          zIndex: 500,
+          padding: scrolled ? '12px 32px' : '18px 36px', 
+          display: 'flex', 
+          justifyContent: 'space-between', 
+          alignItems: 'center',
+          backgroundColor: scrolled ? 'rgba(6, 13, 26, 0.95)' : 'rgba(10, 22, 40, 0.75)',
+          backdropFilter: 'blur(24px)',
+          WebkitBackdropFilter: 'blur(24px)',
+          borderBottom: `1px solid ${scrolled ? 'var(--border-normal)' : 'var(--border-faint)'}`,
+          boxShadow: scrolled ? 'var(--shadow-md)' : 'none',
+          transition: 'all 0.25s ease'
+        }}
+      >
+        {/* Brand Logo & Cluster Port Indicator */}
         <div 
           style={{ display: 'flex', alignItems: 'center', gap: '14px', cursor: 'pointer' }}
-          onClick={() => setView(user ? 'dashboard' : 'landing')}
+          onClick={() => { setView(user ? 'dashboard' : 'landing'); setMobileMenuOpen(false); }}
         >
           <div style={{ 
             background: 'var(--gradient-blue)', 
             padding: '9px', borderRadius: 'var(--r-lg)', display: 'flex',
             boxShadow: '0 4px 16px var(--blue-glow)'
           }}>
-            <ShoppingBag size={22} color="#060911" />
+            <ShoppingBag size={20} color="#060911" />
           </div>
           <div>
             <div style={{ fontFamily: 'var(--font-display)', fontSize: '21px', fontWeight: 800, letterSpacing: '-0.5px' }}>
@@ -95,13 +131,13 @@ export default function App() {
             </div>
             <div style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '11px', color: 'var(--text-tertiary)' }}>
               <span style={{ width: 7, height: 7, borderRadius: '50%', backgroundColor: health.status === 'UP' ? 'var(--emerald-400)' : 'var(--rose-400)' }}></span>
-              Gateway (:8089) {health.status || 'OFFLINE'}
+              Gateway :8089 {health.status || 'OFFLINE'}
             </div>
           </div>
         </div>
 
-        {/* Action Controls */}
-        <div style={{ display: 'flex', alignItems: 'center', gap: '14px' }}>
+        {/* Desktop Action Controls */}
+        <div className="hide-sm" style={{ display: 'flex', alignItems: 'center', gap: '14px' }}>
           {view !== 'landing' && !user && (
             <button className="btn-secondary" onClick={() => setView('landing')}>
               <ArrowLeft size={16} /> Home
@@ -131,9 +167,69 @@ export default function App() {
             </div>
           )}
         </div>
+
+        {/* Mobile Hamburger Button */}
+        <div style={{ display: 'none' }} className="mobile-toggle">
+          <button 
+            className="btn-ghost" 
+            onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
+            style={{ padding: '8px' }}
+            aria-label="Toggle Navigation Menu"
+          >
+            {mobileMenuOpen ? <X size={22} /> : <Menu size={22} />}
+          </button>
+        </div>
       </header>
 
-      {/* Floating Alerts */}
+      {/* Mobile Drawer Menu */}
+      <AnimatePresence>
+        {mobileMenuOpen && (
+          <motion.div
+            initial={{ opacity: 0, y: -10 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -10 }}
+            style={{
+              position: 'fixed',
+              top: 68,
+              left: 0,
+              right: 0,
+              zIndex: 490,
+              backgroundColor: 'var(--bg-overlay)',
+              borderBottom: '1px solid var(--border-normal)',
+              padding: '24px',
+              display: 'flex',
+              flexDirection: 'column',
+              gap: '14px'
+            }}
+          >
+            {user ? (
+              <>
+                <div style={{ paddingBottom: '12px', borderBottom: '1px solid var(--border-faint)' }}>
+                  <div style={{ fontWeight: 700, fontSize: '15px' }}>{user.email}</div>
+                  <div style={{ fontSize: '12px', color: 'var(--blue-400)' }}>{user.role}</div>
+                </div>
+                <button className="btn-primary" onClick={() => { setView('dashboard'); setMobileMenuOpen(false); }}>
+                  Go to Dashboard
+                </button>
+                <button className="btn-secondary" onClick={handleLogout}>
+                  <LogOut size={16} /> Logout
+                </button>
+              </>
+            ) : (
+              <>
+                <button className="btn-secondary" onClick={() => { setView('auth-login'); setMobileMenuOpen(false); }}>
+                  Sign In
+                </button>
+                <button className="btn-primary" onClick={() => { setView('auth-signup'); setMobileMenuOpen(false); }}>
+                  Get Started
+                </button>
+              </>
+            )}
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      {/* Floating Notifications */}
       <AnimatePresence>
         {notification && (
           <motion.div 
@@ -154,7 +250,7 @@ export default function App() {
         )}
       </AnimatePresence>
 
-      {/* View Routing with Transitions */}
+      {/* View Routing with Animated Transitions */}
       <main style={{ flex: 1 }}>
         <AnimatePresence mode="wait">
           {view === 'landing' && (
@@ -189,8 +285,8 @@ export default function App() {
         </AnimatePresence>
       </main>
 
-      {/* Footer */}
-      <footer style={{ borderTop: '1px solid var(--border-faint)', padding: '28px 36px', textAlign: 'center', fontSize: '13px', color: 'var(--text-tertiary)' }}>
+      {/* Global Minimal Footer */}
+      <footer style={{ borderTop: '1px solid var(--border-faint)', padding: '32px 36px', textAlign: 'center', fontSize: '13px', color: 'var(--text-tertiary)', backgroundColor: 'var(--bg-void)' }}>
         MarketGrid Distributed System • Spring Boot 3 & Spring Cloud Gateway • Netflix Eureka Registry • PostgreSQL 16 • Resilience4j
       </footer>
     </div>
