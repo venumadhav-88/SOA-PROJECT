@@ -87,7 +87,11 @@ public class SecurityConfig {
                         // Public endpoints
                         .pathMatchers(HttpMethod.OPTIONS).permitAll()
                         .pathMatchers(HttpMethod.POST, "/users/signup", "/users/login").permitAll()
+                        .pathMatchers(HttpMethod.POST, "/products/intent-search").permitAll()
                         .pathMatchers(HttpMethod.GET, "/products", "/products/**").permitAll()
+                        
+                        // MarketGrid Intelligence Endpoints (Digital Twin, Chaos Lab, Autopilot, Trust Ledger)
+                        .pathMatchers("/intelligence/**").hasAuthority("ADMIN")
                         
                         // Product endpoints allowing VENDOR or ADMIN
                         .pathMatchers(HttpMethod.POST, "/products", "/products/**").hasAnyAuthority("ADMIN", "VENDOR")

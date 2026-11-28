@@ -29,6 +29,9 @@ public class OrderServiceTest {
     @Mock
     private RestClient.Builder restClientBuilder;
 
+    @Mock
+    private com.marketgrid.order.intelligence.service.TrustLedgerService trustLedgerService;
+
     private OrderService orderService;
 
     private Order sampleOrder;
@@ -38,7 +41,7 @@ public class OrderServiceTest {
         when(restClientBuilder.baseUrl(anyString())).thenReturn(restClientBuilder);
         when(restClientBuilder.build()).thenReturn(restClient);
 
-        orderService = new OrderService(orderRepository, restClientBuilder);
+        orderService = new OrderService(orderRepository, restClientBuilder, trustLedgerService);
 
         sampleOrder = new Order();
         sampleOrder.setId(501L);

@@ -3,6 +3,7 @@ package com.marketgrid.order.service;
 import com.marketgrid.order.entity.Order;
 import com.marketgrid.order.entity.OrderItem;
 import com.marketgrid.order.repository.OrderRepository;
+import com.marketgrid.order.intelligence.service.TrustLedgerService;
 import io.github.resilience4j.circuitbreaker.annotation.CircuitBreaker;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -18,10 +19,12 @@ public class OrderService {
 
     private final OrderRepository orderRepository;
     private final RestClient restClient;
+    private final TrustLedgerService trustLedgerService;
 
-    public OrderService(OrderRepository orderRepository, RestClient.Builder restClientBuilder) {
+    public OrderService(OrderRepository orderRepository, RestClient.Builder restClientBuilder, TrustLedgerService trustLedgerService) {
         this.orderRepository = orderRepository;
         this.restClient = restClientBuilder.baseUrl("http://marketgrid-product").build();
+        this.trustLedgerService = trustLedgerService;
     }
 
     @CircuitBreaker(name = "productService", fallbackMethod = "productServiceFallback")
@@ -90,7 +93,23 @@ public class OrderService {
         OrderItem item = new OrderItem(orderRequest.getProductId(), prodName, orderRequest.getQuantity(), price);
         order.addItem(item);
 
-        return orderRepository.save(order);
+        Order saved = orderRepository.save(order);
+
+        // Record in Trust Ledger
+        try {
+            trustLedgerService.appendEvent(
+                    "ORDER_PLACED",
+                    "user-" + saved.getUserId() + "@marketgrid.internal",
+                    "USER",
+                    "Order",
+                    String.valueOf(saved.getId()),
+                    "CORR-ORD-" + saved.getId(),
+                    Map.of("orderId", saved.getId(), "productId", saved.getProductId(), "productName", prodName,
+                            "quantity", saved.getQuantity(), "totalPrice", saved.getTotalPrice(), "status", saved.getStatus())
+            );
+        } catch (Exception ignored) {}
+
+        return saved;
     }
 
     public Order productServiceFallback(Order orderRequest, Throwable t) {
@@ -126,8 +145,23 @@ public class OrderService {
     @Transactional
     public Order updateOrderStatus(Long id, String status) {
         Order order = getOrderById(id);
+        String oldStatus = order.getStatus();
         order.setStatus(status.toUpperCase());
-        return orderRepository.save(order);
+        Order updated = orderRepository.save(order);
+
+        try {
+            trustLedgerService.appendEvent(
+                    "ORDER_STATUS_CHANGED",
+                    "admin@marketgrid.com",
+                    "ADMIN",
+                    "Order",
+                    String.valueOf(updated.getId()),
+                    "CORR-ORD-" + updated.getId(),
+                    Map.of("orderId", updated.getId(), "previousStatus", oldStatus, "newStatus", updated.getStatus())
+            );
+        } catch (Exception ignored) {}
+
+        return updated;
     }
 
     @Transactional

@@ -186,5 +186,93 @@ export const api = {
     } catch {
       return { status: 'OFFLINE' };
     }
+  },
+
+  // =========================================================================
+  // MARKETGRID 3.0 SIGNATURE INTELLIGENCE SUITE
+  // =========================================================================
+
+  // 1. Digital Twin
+  getDigitalTwinTopology: async () => {
+    const res = await fetch(`${API_BASE}/intelligence/digital-twin`, { headers: getHeaders() });
+    return res.json();
+  },
+
+  // 2. Trust Ledger
+  getLedgerEvents: async (correlationId = '') => {
+    let url = `${API_BASE}/intelligence/ledger/events`;
+    if (correlationId) url += `?correlationId=${encodeURIComponent(correlationId)}`;
+    const res = await fetch(url, { headers: getHeaders() });
+    return res.json();
+  },
+  verifyLedgerIntegrity: async () => {
+    const res = await fetch(`${API_BASE}/intelligence/ledger/verify`, { headers: getHeaders() });
+    return res.json();
+  },
+  recordLedgerEvent: async (eventData) => {
+    const res = await fetch(`${API_BASE}/intelligence/ledger/event`, {
+      method: 'POST',
+      headers: getHeaders(),
+      body: JSON.stringify(eventData)
+    });
+    return res.json();
+  },
+
+  // 3. Chaos Lab
+  startChaosExperiment: async (config) => {
+    const res = await fetch(`${API_BASE}/intelligence/chaos/start`, {
+      method: 'POST',
+      headers: getHeaders(),
+      body: JSON.stringify(config)
+    });
+    return res.json();
+  },
+  abortChaosExperiment: async (experimentId) => {
+    const res = await fetch(`${API_BASE}/intelligence/chaos/abort`, {
+      method: 'POST',
+      headers: getHeaders(),
+      body: JSON.stringify({ experimentId })
+    });
+    return res.json();
+  },
+  getActiveChaosExperiment: async () => {
+    const res = await fetch(`${API_BASE}/intelligence/chaos/active`, { headers: getHeaders() });
+    return res.json();
+  },
+  getChaosHistory: async () => {
+    const res = await fetch(`${API_BASE}/intelligence/chaos/history`, { headers: getHeaders() });
+    return res.json();
+  },
+
+  // 4. Resilience Autopilot
+  getAutopilotStatus: async () => {
+    const res = await fetch(`${API_BASE}/intelligence/autopilot/status`, { headers: getHeaders() });
+    return res.json();
+  },
+  setAutopilotMode: async (mode) => {
+    const res = await fetch(`${API_BASE}/intelligence/autopilot/mode`, {
+      method: 'POST',
+      headers: getHeaders(),
+      body: JSON.stringify({ mode })
+    });
+    return res.json();
+  },
+  executeMitigation: async (mitigation) => {
+    const res = await fetch(`${API_BASE}/intelligence/autopilot/mitigate`, {
+      method: 'POST',
+      headers: getHeaders(),
+      body: JSON.stringify(mitigation)
+    });
+    return res.json();
+  },
+
+  // 5. Intent Engine
+  searchByIntent: async (query) => {
+    const res = await fetch(`${API_BASE}/products/intent-search`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ query })
+    });
+    return res.json();
   }
 };

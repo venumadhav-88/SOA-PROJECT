@@ -11,6 +11,7 @@ import { api } from '../api';
 import Modal from './ui/Modal';
 import SearchBar from './ui/SearchBar';
 import Pagination from './ui/Pagination';
+import IntentSearchView from './intelligence/IntentSearchView';
 
 // Curated high-res imagery corresponding to categories
 const CATEGORY_IMAGES = {
@@ -306,6 +307,7 @@ export default function UserDashboard({ user, notify }) {
         }}>
           {[
             { id: 'catalog', label: 'Explore Catalog', icon: ShoppingBag, count: null },
+            { id: 'intent', label: 'Intent Search', icon: Sparkles, count: 'AI', isAi: true },
             { id: 'cart', label: 'Cart', icon: ShoppingCart, count: cartItemCount },
             { id: 'orders', label: 'Track Orders', icon: Package, count: orders.length },
             { id: 'profile', label: 'Client Profile', icon: User, count: null }
@@ -321,9 +323,11 @@ export default function UserDashboard({ user, notify }) {
                   fontSize: '13px',
                   fontWeight: 600,
                   borderRadius: 'var(--r-md)',
-                  backgroundColor: isActive ? 'var(--bg-overlay)' : 'transparent',
+                  backgroundColor: isActive 
+                    ? tab.isAi ? 'rgba(168, 85, 247, 0.2)' : 'var(--bg-overlay)' 
+                    : 'transparent',
                   color: isActive ? 'var(--text-primary)' : 'var(--text-secondary)',
-                  border: `1px solid ${isActive ? 'var(--border-normal)' : 'transparent'}`,
+                  border: `1px solid ${isActive ? tab.isAi ? 'rgba(168, 85, 247, 0.4)' : 'var(--border-normal)' : 'transparent'}`,
                   boxShadow: isActive ? 'var(--shadow-sm)' : 'none',
                   display: 'flex',
                   alignItems: 'center',
@@ -331,16 +335,16 @@ export default function UserDashboard({ user, notify }) {
                   transition: 'all 0.2s ease'
                 }}
               >
-                <Icon size={16} color={isActive ? 'var(--blue-400)' : 'var(--text-tertiary)'} />
+                <Icon size={16} color={isActive ? tab.isAi ? '#c084fc' : 'var(--blue-400)' : 'var(--text-tertiary)'} />
                 <span>{tab.label}</span>
-                {tab.count !== null && tab.count > 0 && (
+                {tab.count !== null && (typeof tab.count === 'string' || tab.count > 0) && (
                   <span style={{
-                    fontSize: '11px',
-                    fontWeight: 700,
+                    fontSize: '10px',
+                    fontWeight: 800,
                     padding: '2px 7px',
                     borderRadius: 'var(--r-full)',
-                    backgroundColor: isActive ? 'var(--blue-400)' : 'rgba(255,255,255,0.08)',
-                    color: isActive ? '#060911' : 'var(--text-primary)'
+                    backgroundColor: tab.isAi ? 'rgba(168, 85, 247, 0.25)' : isActive ? 'var(--blue-400)' : 'rgba(255,255,255,0.08)',
+                    color: tab.isAi ? '#c084fc' : isActive ? '#060911' : 'var(--text-primary)'
                   }}>
                     {tab.count}
                   </span>
@@ -357,6 +361,57 @@ export default function UserDashboard({ user, notify }) {
       {activeTab === 'catalog' && (
         <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.2 }}>
           
+          {/* Natural Intent Discovery Quick Banner */}
+          <div style={{
+            background: 'linear-gradient(135deg, rgba(88, 28, 135, 0.25) 0%, rgba(14, 27, 49, 0.4) 100%)',
+            border: '1px solid rgba(168, 85, 247, 0.3)',
+            borderRadius: 'var(--r-xl)',
+            padding: '16px 20px',
+            marginBottom: '20px',
+            display: 'flex',
+            justifyContent: 'space-between',
+            alignItems: 'center',
+            flexWrap: 'wrap',
+            gap: '12px'
+          }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+              <div style={{
+                width: '36px',
+                height: '36px',
+                borderRadius: 'var(--r-md)',
+                backgroundColor: 'rgba(168, 85, 247, 0.2)',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                color: '#c084fc'
+              }}>
+                <Sparkles size={18} />
+              </div>
+              <div>
+                <div style={{ fontSize: '13px', fontWeight: 700, color: 'var(--text-primary)' }}>
+                  Looking for a specific setup? Try MarketGrid Intent Engine
+                </div>
+                <div style={{ fontSize: '12px', color: 'var(--text-secondary)' }}>
+                  State your requirements naturally (e.g. "Developer laptop under $1500 with 16GB RAM")
+                </div>
+              </div>
+            </div>
+
+            <button
+              className="btn-primary"
+              onClick={() => setActiveTab('intent')}
+              style={{
+                fontSize: '12px',
+                padding: '8px 16px',
+                background: 'linear-gradient(135deg, #9333ea 0%, #3b82f6 100%)',
+                borderColor: '#a855f7'
+              }}
+            >
+              <Sparkles size={14} />
+              <span>Launch Intent Search</span>
+            </button>
+          </div>
+
           {/* Top Filter and Discovery Toolbar */}
           <div 
             className="glass-panel" 
@@ -604,6 +659,18 @@ export default function UserDashboard({ user, notify }) {
             </>
           )}
 
+        </motion.div>
+      )}
+
+      {/* =========================================================================
+          VIEW 1.5: MARKETGRID INTENT ENGINE (AI NATURAL PRODUCT DISCOVERY)
+          ========================================================================= */}
+      {activeTab === 'intent' && (
+        <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.2 }}>
+          <IntentSearchView 
+            onAddToCart={addToCart} 
+            notify={notify} 
+          />
         </motion.div>
       )}
 

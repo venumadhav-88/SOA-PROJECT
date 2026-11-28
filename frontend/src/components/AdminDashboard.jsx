@@ -13,9 +13,13 @@ import Modal from './ui/Modal';
 import ConfirmModal from './ui/ConfirmModal';
 import SearchBar from './ui/SearchBar';
 import Pagination from './ui/Pagination';
+import DigitalTwinView from './intelligence/DigitalTwinView';
+import ChaosLabView from './intelligence/ChaosLabView';
+import AutopilotView from './intelligence/AutopilotView';
+import TrustLedgerView from './intelligence/TrustLedgerView';
 
 export default function AdminDashboard({ user, notify, health }) {
-  // Navigation: 'overview' | 'users' | 'vendors' | 'products' | 'orders' | 'topology'
+  // Navigation: 'overview' | 'users' | 'vendors' | 'products' | 'orders' | 'digital-twin' | 'chaos-lab' | 'autopilot' | 'trust-ledger'
   const [activeTab, setActiveTab] = useState('overview');
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
 
@@ -266,7 +270,10 @@ export default function AdminDashboard({ user, notify, health }) {
     vendors: 'Enterprise Merchant Registry',
     products: 'Global Catalog & Inventory SKU Ledger',
     orders: 'Transactional Pipeline & Order Audit',
-    topology: 'Distributed Service Topology Mesh'
+    'digital-twin': 'MarketGrid Digital Twin — Live Mesh Topology',
+    'chaos-lab': 'MarketGrid Chaos Lab — Resilience Fault Injection',
+    'autopilot': 'MarketGrid Resilience Autopilot — Intelligent Auto-Recovery',
+    'trust-ledger': 'MarketGrid Trust Ledger — SHA-256 Cryptographic Audit Trail'
   };
 
   return (
@@ -320,13 +327,18 @@ export default function AdminDashboard({ user, notify, health }) {
 
         {/* Sidebar Nav Items */}
         <div style={{ padding: '16px 10px', display: 'flex', flexDirection: 'column', gap: '4px', flex: 1 }}>
+          {!sidebarCollapsed && (
+            <div style={{ fontSize: '10px', fontWeight: 800, color: 'var(--text-tertiary)', letterSpacing: '0.8px', padding: '0 8px 6px', textTransform: 'uppercase' }}>
+              Core Operations
+            </div>
+          )}
+
           {[
             { id: 'overview', label: 'Command Matrix', icon: Activity, count: null },
-            { id: 'users', label: 'Identity & Users', icon: Users, count: users.length },
+            { id: 'users', label: 'Identity & IAM', icon: Users, count: users.length },
             { id: 'vendors', label: 'Merchants & Brands', icon: Store, count: vendors.length },
             { id: 'products', label: 'Catalog & Inventory', icon: ShoppingBag, count: products.length },
-            { id: 'orders', label: 'Order Pipeline', icon: Package, count: orders.length },
-            { id: 'topology', label: 'Cluster Topology', icon: Server, count: '5 Nodes' }
+            { id: 'orders', label: 'Order Pipeline', icon: Package, count: orders.length }
           ].map(item => {
             const Icon = item.icon;
             const isActive = activeTab === item.id;
@@ -340,7 +352,7 @@ export default function AdminDashboard({ user, notify, health }) {
                   display: 'flex',
                   alignItems: 'center',
                   justifyContent: sidebarCollapsed ? 'center' : 'space-between',
-                  padding: sidebarCollapsed ? '12px 0' : '11px 16px',
+                  padding: sidebarCollapsed ? '12px 0' : '10px 14px',
                   borderRadius: 'var(--r-md)',
                   backgroundColor: isActive ? 'var(--bg-elevated)' : 'transparent',
                   color: isActive ? 'var(--text-primary)' : 'var(--text-secondary)',
@@ -351,8 +363,8 @@ export default function AdminDashboard({ user, notify, health }) {
                   transition: 'all 0.15s ease'
                 }}
               >
-                <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
-                  <Icon size={18} color={isActive ? 'var(--blue-400)' : 'var(--text-tertiary)'} />
+                <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+                  <Icon size={17} color={isActive ? 'var(--blue-400)' : 'var(--text-tertiary)'} />
                   {!sidebarCollapsed && <span>{item.label}</span>}
                 </div>
                 {!sidebarCollapsed && item.count !== null && (
@@ -365,6 +377,63 @@ export default function AdminDashboard({ user, notify, health }) {
                     color: isActive ? 'var(--blue-400)' : 'var(--text-tertiary)'
                   }}>
                     {item.count}
+                  </span>
+                )}
+              </button>
+            );
+          })}
+
+          {/* MARKETGRID 3.0 SIGNATURE SUITE */}
+          {!sidebarCollapsed && (
+            <div style={{ fontSize: '10px', fontWeight: 800, color: 'var(--blue-400)', letterSpacing: '0.8px', padding: '16px 8px 6px', textTransform: 'uppercase' }}>
+              MarketGrid 3.0 Suite
+            </div>
+          )}
+
+          {[
+            { id: 'digital-twin', label: 'Digital Twin', icon: Cpu, badge: 'LIVE', badgeColor: '#34d399' },
+            { id: 'chaos-lab', label: 'Chaos Lab', icon: ShieldAlert, badge: 'SIM', badgeColor: '#f43f5e' },
+            { id: 'autopilot', label: 'Resilience Autopilot', icon: Activity, badge: 'AI', badgeColor: '#38bdf8' },
+            { id: 'trust-ledger', label: 'Trust Ledger', icon: Lock, badge: 'SHA-256', badgeColor: '#c084fc' }
+          ].map(item => {
+            const Icon = item.icon;
+            const isActive = activeTab === item.id;
+            return (
+              <button
+                key={item.id}
+                onClick={() => { setActiveTab(item.id); setFilterQuery(''); }}
+                title={sidebarCollapsed ? item.label : undefined}
+                style={{
+                  width: '100%',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: sidebarCollapsed ? 'center' : 'space-between',
+                  padding: sidebarCollapsed ? '12px 0' : '10px 14px',
+                  borderRadius: 'var(--r-md)',
+                  backgroundColor: isActive ? 'rgba(56, 189, 248, 0.12)' : 'transparent',
+                  color: isActive ? 'var(--text-primary)' : 'var(--text-secondary)',
+                  border: `1px solid ${isActive ? 'rgba(56, 189, 248, 0.35)' : 'transparent'}`,
+                  boxShadow: isActive ? '0 0 16px rgba(56, 189, 248, 0.15)' : 'none',
+                  fontSize: '13px',
+                  fontWeight: 600,
+                  transition: 'all 0.15s ease'
+                }}
+              >
+                <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+                  <Icon size={17} color={isActive ? item.badgeColor : 'var(--text-tertiary)'} />
+                  {!sidebarCollapsed && <span>{item.label}</span>}
+                </div>
+                {!sidebarCollapsed && (
+                  <span style={{
+                    fontSize: '10px',
+                    fontWeight: 800,
+                    padding: '2px 7px',
+                    borderRadius: 'var(--r-full)',
+                    backgroundColor: `${item.badgeColor}22`,
+                    color: item.badgeColor,
+                    letterSpacing: '0.4px'
+                  }}>
+                    {item.badge}
                   </span>
                 )}
               </button>
@@ -950,50 +1019,38 @@ export default function AdminDashboard({ user, notify, health }) {
           )}
 
           {/* =========================================================================
-              VIEW 6: TOPOLOGY MESH & INFRASTRUCTURE MONITOR
+              VIEW 6: MARKETGRID DIGITAL TWIN (LIVE TOPOLOGY)
               ========================================================================= */}
-          {activeTab === 'topology' && (
+          {activeTab === 'digital-twin' && (
             <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.2 }}>
-              <div className="glass-panel" style={{ padding: '32px', marginBottom: '24px' }}>
-                <h3 style={{ fontFamily: 'var(--font-display)', fontSize: '20px', fontWeight: 800, marginBottom: '8px' }}>
-                  Microservice Cluster Topology
-                </h3>
-                <p style={{ color: 'var(--text-secondary)', fontSize: '14px', marginBottom: '24px' }}>
-                  Architecture overview with Reactive Spring Cloud Gateway ingress, dynamic discovery, and PostgreSQL cluster mapping.
-                </p>
+              <DigitalTwinView notify={notify} />
+            </motion.div>
+          )}
 
-                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: '20px' }}>
-                  <div style={{ background: 'var(--bg-elevated)', padding: '20px', borderRadius: 'var(--r-lg)', border: '1px solid var(--border-subtle)' }}>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '10px', marginBottom: '12px' }}>
-                      <Globe size={22} color="var(--blue-400)" />
-                      <h4 style={{ fontSize: '16px', fontWeight: 700 }}>Gateway Edge</h4>
-                    </div>
-                    <div style={{ fontSize: '13px', color: 'var(--text-secondary)', lineHeight: 1.5 }}>
-                      Port :8089 handles HMAC-SHA256 JWT security filtering, extracts client roles, and strips internal signature headers.
-                    </div>
-                  </div>
+          {/* =========================================================================
+              VIEW 7: MARKETGRID CHAOS LAB (FAULT INJECTION & SLA)
+              ========================================================================= */}
+          {activeTab === 'chaos-lab' && (
+            <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.2 }}>
+              <ChaosLabView notify={notify} />
+            </motion.div>
+          )}
 
-                  <div style={{ background: 'var(--bg-elevated)', padding: '20px', borderRadius: 'var(--r-lg)', border: '1px solid var(--border-subtle)' }}>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '10px', marginBottom: '12px' }}>
-                      <Network size={22} color="var(--violet-400)" />
-                      <h4 style={{ fontSize: '16px', fontWeight: 700 }}>Eureka Registry</h4>
-                    </div>
-                    <div style={{ fontSize: '13px', color: 'var(--text-secondary)', lineHeight: 1.5 }}>
-                      Port :8761 registers and monitors live microservice heartbeat instances dynamically without static load balancer configs.
-                    </div>
-                  </div>
+          {/* =========================================================================
+              VIEW 8: MARKETGRID RESILIENCE AUTOPILOT (AUTO-RECOVERY & RCA)
+              ========================================================================= */}
+          {activeTab === 'autopilot' && (
+            <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.2 }}>
+              <AutopilotView notify={notify} />
+            </motion.div>
+          )}
 
-                  <div style={{ background: 'var(--bg-elevated)', padding: '20px', borderRadius: 'var(--r-lg)', border: '1px solid var(--border-subtle)' }}>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '10px', marginBottom: '12px' }}>
-                      <Database size={22} color="var(--emerald-400)" />
-                      <h4 style={{ fontSize: '16px', fontWeight: 700 }}>Datastore Clusters</h4>
-                    </div>
-                    <div style={{ fontSize: '13px', color: 'var(--text-secondary)', lineHeight: 1.5 }}>
-                      Independent PostgreSQL containers manage separate data boundaries for User, Vendor, Product, and Order entities.
-                    </div>
-                  </div>
-                </div>
-              </div>
+          {/* =========================================================================
+              VIEW 9: MARKETGRID TRUST LEDGER (SHA-256 CRYPTOGRAPHIC AUDIT)
+              ========================================================================= */}
+          {activeTab === 'trust-ledger' && (
+            <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.2 }}>
+              <TrustLedgerView notify={notify} />
             </motion.div>
           )}
 
