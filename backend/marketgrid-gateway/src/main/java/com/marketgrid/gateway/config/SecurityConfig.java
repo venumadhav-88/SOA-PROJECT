@@ -9,24 +9,29 @@ import org.springframework.context.annotation.Configuration;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
+import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.security.authentication.ReactiveAuthenticationManager;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.config.annotation.web.reactive.EnableWebFluxSecurity;
-import org.springframework.security.authentication.BadCredentialsException;
-import org.springframework.security.web.server.authentication.HttpStatusServerEntryPoint;
-import org.springframework.security.web.server.authorization.HttpStatusServerAccessDeniedHandler;
 import org.springframework.security.config.web.server.SecurityWebFiltersOrder;
 import org.springframework.security.config.web.server.ServerHttpSecurity;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.web.server.SecurityWebFilterChain;
 import org.springframework.security.web.server.authentication.AuthenticationWebFilter;
+import org.springframework.security.web.server.authentication.HttpStatusServerEntryPoint;
 import org.springframework.security.web.server.authentication.ServerAuthenticationConverter;
+import org.springframework.security.web.server.authorization.HttpStatusServerAccessDeniedHandler;
+import org.springframework.web.cors.CorsConfiguration;
+import org.springframework.web.cors.reactive.CorsConfigurationSource;
+import org.springframework.web.cors.reactive.UrlBasedCorsConfigurationSource;
 import org.springframework.web.server.ServerWebExchange;
 import reactor.core.publisher.Mono;
 
 import java.security.Key;
+import java.util.Arrays;
 import java.util.Collections;
+import java.util.List;
 
 @Configuration
 @EnableWebFluxSecurity
@@ -40,16 +45,35 @@ public class SecurityConfig {
     }
 
     @Bean
+    public CorsConfigurationSource corsConfigurationSource() {
+        CorsConfiguration config = new CorsConfiguration();
+        config.setAllowCredentials(true);
+        config.setAllowedOriginPatterns(List.of("*"));
+        config.setAllowedHeaders(Arrays.asList("Origin", "Content-Type", "Accept", "Authorization", "X-Requested-With"));
+        config.setAllowedMethods(Arrays.asList("GET", "POST", "PUT", "DELETE", "OPTIONS", "PATCH"));
+        config.setMaxAge(3600L);
+
+        UrlBasedCorsConfigurationSource source = new UrlBasedCorsConfigurationSource();
+        source.registerCorsConfiguration("/**", config);
+        return source;
+    }
+
+    @Bean
     public SecurityWebFilterChain securityWebFilterChain(ServerHttpSecurity http) {
         AuthenticationWebFilter jwtFilter = new AuthenticationWebFilter(new JwtAuthenticationManager());
         jwtFilter.setServerAuthenticationConverter(new JwtAuthenticationConverter());
 
         return http
+                .cors(cors -> cors.configurationSource(corsConfigurationSource()))
                 .csrf(csrf -> csrf.disable())
                 .httpBasic(httpBasic -> httpBasic.disable())
                 .formLogin(formLogin -> formLogin.disable())
                 .authorizeExchange(exchanges -> exchanges
+                        // Actuator health/info endpoints
+                        .pathMatchers("/actuator/**").permitAll()
+                        
                         // Public endpoints
+                        .pathMatchers(HttpMethod.OPTIONS).permitAll()
                         .pathMatchers(HttpMethod.POST, "/users/signup", "/users/login").permitAll()
                         .pathMatchers(HttpMethod.GET, "/products", "/products/**").permitAll()
                         
@@ -58,7 +82,7 @@ public class SecurityConfig {
                         .pathMatchers(HttpMethod.PUT, "/products", "/products/**").hasAuthority("VENDOR")
                         .pathMatchers(HttpMethod.DELETE, "/products", "/products/**").hasAuthority("VENDOR")
                         
-                        // Vendor endpoints requiring VENDOR
+                        // Vendor endpoints requiring VENDOR or ADMIN
                         .pathMatchers(HttpMethod.GET, "/vendors").hasAnyAuthority("ADMIN", "VENDOR")
                         .pathMatchers(HttpMethod.DELETE, "/vendors/**").hasAnyAuthority("ADMIN", "VENDOR")
                         .pathMatchers("/vendors/**").hasAuthority("VENDOR")
@@ -66,7 +90,7 @@ public class SecurityConfig {
                         // Order endpoints requiring USER
                         .pathMatchers("/orders/**").hasAuthority("USER")
                         
-                        // All other endpoints (like /users/{id}) require authentication
+                        // All other endpoints require authentication
                         .anyExchange().authenticated()
                 )
                 .addFilterAt(jwtFilter, SecurityWebFiltersOrder.AUTHENTICATION)
@@ -103,7 +127,6 @@ public class SecurityConfig {
                 String email = claims.getSubject();
                 String role = claims.get("role", String.class);
                 
-                // Explicitly mapping the role exactly to the authority string
                 SimpleGrantedAuthority authority = new SimpleGrantedAuthority(role);
                 UsernamePasswordAuthenticationToken auth = 
                     new UsernamePasswordAuthenticationToken(email, null, Collections.singletonList(authority));
