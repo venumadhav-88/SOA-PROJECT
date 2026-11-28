@@ -4,7 +4,7 @@ import {
   ArrowRight, ShieldCheck, Zap, Server, Database, 
   Activity, Globe, Lock, Layers, ShoppingBag, Terminal, CheckCircle2,
   ChevronRight, Sparkles, RefreshCw, Cpu, GitFork, ArrowUpRight,
-  TrendingUp, Boxes, Network, AlertTriangle, Shield, Check, Eye
+  TrendingUp, Boxes, Network, AlertTriangle, Shield, Check, Eye, Store
 } from 'lucide-react';
 import { api } from '../api';
 
