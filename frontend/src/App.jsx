@@ -1,8 +1,9 @@
 import React, { useState, useEffect } from 'react';
 import { 
   ShoppingBag, LogIn, LogOut, CheckCircle, AlertTriangle, 
-  Activity, ArrowLeft, Shield, Store, Users, UserCheck 
+  Activity, ArrowLeft, Shield, Store, Users, UserCheck, Sparkles 
 } from 'lucide-react';
+import { motion, AnimatePresence } from 'framer-motion';
 import { api } from './api';
 import LandingPage from './components/LandingPage';
 import AuthPage from './components/AuthPage';
@@ -75,17 +76,21 @@ export default function App() {
 
   return (
     <div style={{ minHeight: '100vh', display: 'flex', flexDirection: 'column' }}>
-      {/* Top Universal Navbar */}
-      <header className="glass-header" style={{ padding: '16px 32px', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+      {/* Top Sticky Glass Navigation */}
+      <header className="glass-nav" style={{ padding: '16px 36px', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
         <div 
-          style={{ display: 'flex', alignItems: 'center', gap: '12px', cursor: 'pointer' }}
+          style={{ display: 'flex', alignItems: 'center', gap: '14px', cursor: 'pointer' }}
           onClick={() => setView(user ? 'dashboard' : 'landing')}
         >
-          <div style={{ background: 'linear-gradient(135deg, #38bdf8, #818cf8)', padding: '8px', borderRadius: '12px', display: 'flex' }}>
-            <ShoppingBag size={22} color="#090d16" />
+          <div style={{ 
+            background: 'linear-gradient(135deg, #38bdf8, #818cf8)', 
+            padding: '9px', borderRadius: '14px', display: 'flex',
+            boxShadow: '0 4px 16px rgba(56, 189, 248, 0.35)'
+          }}>
+            <ShoppingBag size={22} color="#060911" />
           </div>
           <div>
-            <div style={{ fontSize: '20px', fontWeight: '800', letterSpacing: '-0.5px' }}>
+            <div style={{ fontSize: '21px', fontWeight: '800', letterSpacing: '-0.5px' }}>
               Market<span style={{ color: '#38bdf8' }}>Grid</span>
             </div>
             <div style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '11px', color: 'var(--text-muted)' }}>
@@ -106,9 +111,9 @@ export default function App() {
           {user ? (
             <div style={{ display: 'flex', alignItems: 'center', gap: '16px' }}>
               <div style={{ textAlign: 'right' }}>
-                <div style={{ fontSize: '13px', fontWeight: '700' }}>{user.email}</div>
-                <div style={{ fontSize: '11px', color: '#38bdf8', fontWeight: '600' }}>
-                  {user.role === 'ADMIN' ? '⚡ ADMINISTRATOR' : user.role === 'VENDOR' ? '🏢 MERCHANT / VENDOR' : '🛍️ VERIFIED CUSTOMER'}
+                <div style={{ fontSize: '14px', fontWeight: '700' }}>{user.email}</div>
+                <div style={{ fontSize: '11px', color: '#38bdf8', fontWeight: '600', letterSpacing: '0.3px' }}>
+                  {user.role === 'ADMIN' ? '⚡ ROOT MASTER ADMIN' : user.role === 'VENDOR' ? '🏢 MERCHANT / VENDOR' : '🛍️ CUSTOMER'}
                 </div>
               </div>
               <button className="btn-secondary" onClick={handleLogout}>
@@ -129,18 +134,25 @@ export default function App() {
       </header>
 
       {/* Floating Alerts */}
-      {notification && (
-        <div style={{
-          position: 'fixed', bottom: '24px', right: '24px', zIndex: 1000,
-          background: notification.type === 'error' ? 'rgba(244, 63, 94, 0.95)' : 'rgba(16, 185, 129, 0.95)',
-          color: 'white', padding: '14px 22px', borderRadius: '12px',
-          boxShadow: '0 12px 30px rgba(0,0,0,0.4)', display: 'flex', alignItems: 'center', gap: '10px',
-          backdropFilter: 'blur(10px)', animation: 'fadeIn 0.2s ease-out'
-        }}>
-          {notification.type === 'error' ? <AlertTriangle size={18} /> : <CheckCircle size={18} />}
-          <span style={{ fontSize: '14px', fontWeight: '600' }}>{notification.message}</span>
-        </div>
-      )}
+      <AnimatePresence>
+        {notification && (
+          <motion.div 
+            initial={{ opacity: 0, y: 20, scale: 0.95 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            exit={{ opacity: 0, y: 20, scale: 0.95 }}
+            style={{
+              position: 'fixed', bottom: '28px', right: '28px', zIndex: 1000,
+              background: notification.type === 'error' ? 'rgba(244, 63, 94, 0.95)' : 'rgba(16, 185, 129, 0.95)',
+              color: 'white', padding: '14px 24px', borderRadius: '14px',
+              boxShadow: '0 12px 36px rgba(0,0,0,0.45)', display: 'flex', alignItems: 'center', gap: '10px',
+              backdropFilter: 'blur(12px)'
+            }}
+          >
+            {notification.type === 'error' ? <AlertTriangle size={18} /> : <CheckCircle size={18} />}
+            <span style={{ fontSize: '14px', fontWeight: '600' }}>{notification.message}</span>
+          </motion.div>
+        )}
+      </AnimatePresence>
 
       {/* View Routing */}
       <main style={{ flex: 1 }}>
@@ -172,8 +184,8 @@ export default function App() {
       </main>
 
       {/* Footer */}
-      <footer style={{ borderTop: '1px solid var(--border-subtle)', padding: '24px 32px', textAlign: 'center', fontSize: '13px', color: 'var(--text-muted)' }}>
-        MarketGrid Distributed System • Spring Boot 3 & Spring Cloud Gateway • Netflix Eureka Registry • PostgreSQL 16
+      <footer style={{ borderTop: '1px solid var(--border-subtle)', padding: '28px 36px', textAlign: 'center', fontSize: '13px', color: 'var(--text-muted)' }}>
+        MarketGrid Distributed System • Spring Boot 3 & Spring Cloud Gateway • Netflix Eureka Registry • PostgreSQL 16 • Resilience4j
       </footer>
     </div>
   );
