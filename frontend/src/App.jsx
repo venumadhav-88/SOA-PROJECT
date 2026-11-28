@@ -75,7 +75,7 @@ export default function App() {
   };
 
   return (
-    <div style={{ minHeight: '100vh', display: 'flex', flexDirection: 'column' }}>
+    <div style={{ minHeight: '100vh', display: 'flex', flexDirection: 'column', backgroundColor: 'var(--bg-void)' }}>
       {/* Top Sticky Glass Navigation */}
       <header className="glass-nav" style={{ padding: '16px 36px', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
         <div 
@@ -83,18 +83,18 @@ export default function App() {
           onClick={() => setView(user ? 'dashboard' : 'landing')}
         >
           <div style={{ 
-            background: 'linear-gradient(135deg, #38bdf8, #818cf8)', 
-            padding: '9px', borderRadius: '14px', display: 'flex',
-            boxShadow: '0 4px 16px rgba(56, 189, 248, 0.35)'
+            background: 'var(--gradient-blue)', 
+            padding: '9px', borderRadius: 'var(--r-lg)', display: 'flex',
+            boxShadow: '0 4px 16px var(--blue-glow)'
           }}>
             <ShoppingBag size={22} color="#060911" />
           </div>
           <div>
-            <div style={{ fontSize: '21px', fontWeight: '800', letterSpacing: '-0.5px' }}>
-              Market<span style={{ color: '#38bdf8' }}>Grid</span>
+            <div style={{ fontFamily: 'var(--font-display)', fontSize: '21px', fontWeight: 800, letterSpacing: '-0.5px' }}>
+              Market<span style={{ color: 'var(--blue-400)' }}>Grid</span>
             </div>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '11px', color: 'var(--text-muted)' }}>
-              <span style={{ width: 7, height: 7, borderRadius: '50%', backgroundColor: health.status === 'UP' ? '#10b981' : '#f43f5e' }}></span>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '11px', color: 'var(--text-tertiary)' }}>
+              <span style={{ width: 7, height: 7, borderRadius: '50%', backgroundColor: health.status === 'UP' ? 'var(--emerald-400)' : 'var(--rose-400)' }}></span>
               Gateway (:8089) {health.status || 'OFFLINE'}
             </div>
           </div>
@@ -111,8 +111,8 @@ export default function App() {
           {user ? (
             <div style={{ display: 'flex', alignItems: 'center', gap: '16px' }}>
               <div style={{ textAlign: 'right' }}>
-                <div style={{ fontSize: '14px', fontWeight: '700' }}>{user.email}</div>
-                <div style={{ fontSize: '11px', color: '#38bdf8', fontWeight: '600', letterSpacing: '0.3px' }}>
+                <div style={{ fontSize: '14px', fontWeight: 700 }}>{user.email}</div>
+                <div style={{ fontSize: '11px', color: 'var(--blue-400)', fontWeight: 600, letterSpacing: '0.3px' }}>
                   {user.role === 'ADMIN' ? '⚡ ROOT MASTER ADMIN' : user.role === 'VENDOR' ? '🏢 MERCHANT / VENDOR' : '🛍️ CUSTOMER'}
                 </div>
               </div>
@@ -141,50 +141,56 @@ export default function App() {
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: 20, scale: 0.95 }}
             style={{
-              position: 'fixed', bottom: '28px', right: '28px', zIndex: 1000,
+              position: 'fixed', bottom: '28px', right: '28px', zIndex: 2000,
               background: notification.type === 'error' ? 'rgba(244, 63, 94, 0.95)' : 'rgba(16, 185, 129, 0.95)',
-              color: 'white', padding: '14px 24px', borderRadius: '14px',
-              boxShadow: '0 12px 36px rgba(0,0,0,0.45)', display: 'flex', alignItems: 'center', gap: '10px',
+              color: 'white', padding: '14px 24px', borderRadius: 'var(--r-lg)',
+              boxShadow: 'var(--shadow-xl)', display: 'flex', alignItems: 'center', gap: '10px',
               backdropFilter: 'blur(12px)'
             }}
           >
             {notification.type === 'error' ? <AlertTriangle size={18} /> : <CheckCircle size={18} />}
-            <span style={{ fontSize: '14px', fontWeight: '600' }}>{notification.message}</span>
+            <span style={{ fontSize: '14px', fontWeight: 600 }}>{notification.message}</span>
           </motion.div>
         )}
       </AnimatePresence>
 
-      {/* View Routing */}
+      {/* View Routing with Transitions */}
       <main style={{ flex: 1 }}>
-        {view === 'landing' && (
-          <LandingPage 
-            onExplore={() => {
-              if (user) setView('dashboard');
-              else setView('auth-login');
-            }} 
-            onAuth={(mode) => setView(mode === 'login' ? 'auth-login' : 'auth-signup')}
-            health={health}
-          />
-        )}
+        <AnimatePresence mode="wait">
+          {view === 'landing' && (
+            <motion.div key="landing" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.2 }}>
+              <LandingPage 
+                onExplore={() => {
+                  if (user) setView('dashboard');
+                  else setView('auth-login');
+                }} 
+                onAuth={(mode) => setView(mode === 'login' ? 'auth-login' : 'auth-signup')}
+                health={health}
+              />
+            </motion.div>
+          )}
 
-        {(view === 'auth-login' || view === 'auth-signup') && (
-          <AuthPage 
-            initialMode={view === 'auth-login' ? 'login' : 'signup'} 
-            onAuthSuccess={handleAuthSuccess} 
-          />
-        )}
+          {(view === 'auth-login' || view === 'auth-signup') && (
+            <motion.div key="auth" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.2 }}>
+              <AuthPage 
+                initialMode={view === 'auth-login' ? 'login' : 'signup'} 
+                onAuthSuccess={handleAuthSuccess} 
+              />
+            </motion.div>
+          )}
 
-        {view === 'dashboard' && user && (
-          <>
-            {user.role === 'USER' && <UserDashboard user={user} notify={notify} />}
-            {user.role === 'VENDOR' && <VendorDashboard user={user} notify={notify} />}
-            {user.role === 'ADMIN' && <AdminDashboard user={user} notify={notify} health={health} />}
-          </>
-        )}
+          {view === 'dashboard' && user && (
+            <motion.div key="dashboard" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.2 }}>
+              {user.role === 'USER' && <UserDashboard user={user} notify={notify} />}
+              {user.role === 'VENDOR' && <VendorDashboard user={user} notify={notify} />}
+              {user.role === 'ADMIN' && <AdminDashboard user={user} notify={notify} health={health} />}
+            </motion.div>
+          )}
+        </AnimatePresence>
       </main>
 
       {/* Footer */}
-      <footer style={{ borderTop: '1px solid var(--border-subtle)', padding: '28px 36px', textAlign: 'center', fontSize: '13px', color: 'var(--text-muted)' }}>
+      <footer style={{ borderTop: '1px solid var(--border-faint)', padding: '28px 36px', textAlign: 'center', fontSize: '13px', color: 'var(--text-tertiary)' }}>
         MarketGrid Distributed System • Spring Boot 3 & Spring Cloud Gateway • Netflix Eureka Registry • PostgreSQL 16 • Resilience4j
       </footer>
     </div>

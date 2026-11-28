@@ -5,6 +5,7 @@ import {
   RefreshCw, MapPin, CheckCircle, Tag, DollarSign, Layers 
 } from 'lucide-react';
 import { api } from '../api';
+import ConfirmModal from './ui/ConfirmModal';
 
 export default function VendorDashboard({ user, notify }) {
   const [activeTab, setActiveTab] = useState('inventory');
@@ -16,6 +17,10 @@ export default function VendorDashboard({ user, notify }) {
   const [productForm, setProductForm] = useState({ name: '', description: '', category: 'Electronics', price: '', quantity: '' });
   const [editingId, setEditingId] = useState(null);
   const [profileForm, setProfileForm] = useState({ name: '', street: '', city: '', country: '' });
+
+  // Delete modal state
+  const [deleteProductTarget, setDeleteProductTarget] = useState(null);
+  const [deleting, setDeleting] = useState(false);
 
   const loadData = async () => {
     setLoading(true);
@@ -92,32 +97,51 @@ export default function VendorDashboard({ user, notify }) {
     }
   };
 
-  const handleDeleteProduct = async (id) => {
-    if (!window.confirm('Delete this product permanently?')) return;
+  const handleConfirmDelete = async () => {
+    if (!deleteProductTarget) return;
+    setDeleting(true);
     try {
-      const res = await api.deleteProduct(id);
+      const res = await api.deleteProduct(deleteProductTarget.id);
       if (res.success) {
-        notify('Product removed');
+        notify('Product removed successfully');
+        setDeleteProductTarget(null);
         loadData();
       } else {
         notify(res.message || 'Delete failed', 'error');
       }
     } catch {
       notify('Failed to delete product', 'error');
+    } finally {
+      setDeleting(false);
     }
   };
 
   const handleSaveProfile = async (e) => {
     e.preventDefault();
     try {
-      const res = await api.createVendorProfile({
-        name: profileForm.name,
-        address: {
-          street: profileForm.street,
-          city: profileForm.city,
-          country: profileForm.country
-        }
-      });
+      let res;
+      if (vendorProfile && vendorProfile.id) {
+        // Update existing vendor
+        res = await api.updateVendor(vendorProfile.id, {
+          name: profileForm.name,
+          address: {
+            street: profileForm.street,
+            city: profileForm.city,
+            country: profileForm.country
+          }
+        });
+      } else {
+        // Create new vendor
+        res = await api.createVendorProfile({
+          name: profileForm.name,
+          address: {
+            street: profileForm.street,
+            city: profileForm.city,
+            country: profileForm.country
+          }
+        });
+      }
+
       if (res.success) {
         notify('Merchant profile updated successfully!');
         loadData();
@@ -128,6 +152,9 @@ export default function VendorDashboard({ user, notify }) {
       notify('Vendor profile save error', 'error');
     }
   };
+
+  const totalStockUnits = products.reduce((acc, p) => acc + (p.quantity || 0), 0);
+  const totalStockValue = products.reduce((acc, p) => acc + ((p.price || 0) * (p.quantity || 0)), 0);
 
   return (
     <div style={{ maxWidth: '1280px', margin: '36px auto', padding: '0 24px' }}>
@@ -141,12 +168,12 @@ export default function VendorDashboard({ user, notify }) {
       >
         <div>
           <div style={{ display: 'flex', alignItems: 'center', gap: '10px', marginBottom: '8px' }}>
-            <h1 style={{ fontSize: '28px', fontWeight: '800', letterSpacing: '-0.5px' }}>Merchant Portal</h1>
-            <span className="badge badge-purple">MERCHANT CONSOLE</span>
+            <h1 style={{ fontFamily: 'var(--font-display)', fontSize: '28px', fontWeight: 800, letterSpacing: '-0.5px' }}>Merchant Portal</h1>
+            <span className="badge badge-violet">MERCHANT CONSOLE</span>
           </div>
-          <p style={{ color: 'var(--text-muted)', fontSize: '14px' }}>
-            Merchant: <strong style={{ color: '#f8fafc' }}>{vendorProfile?.name || user.email}</strong>
-            {vendorProfile && <span style={{ marginLeft: '10px', color: '#38bdf8' }}>(Vendor ID #{vendorProfile.id})</span>}
+          <p style={{ color: 'var(--text-secondary)', fontSize: '14px' }}>
+            Merchant: <strong style={{ color: 'var(--text-primary)' }}>{vendorProfile?.name || user.email}</strong>
+            {vendorProfile && <span style={{ marginLeft: '10px', color: 'var(--blue-400)', fontFamily: 'var(--font-mono)' }}>(Vendor ID #{vendorProfile.id})</span>}
           </p>
         </div>
 
@@ -155,7 +182,7 @@ export default function VendorDashboard({ user, notify }) {
             className={activeTab === 'inventory' ? 'btn-primary' : 'btn-secondary'}
             onClick={() => setActiveTab('inventory')}
           >
-            <Package size={16} /> Inventory Catalog
+            <Package size={16} /> Inventory ({products.length})
           </button>
           <button 
             className={activeTab === 'profile' ? 'btn-primary' : 'btn-secondary'}
@@ -166,23 +193,39 @@ export default function VendorDashboard({ user, notify }) {
         </div>
       </motion.div>
 
+      {/* KPI Stats */}
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: '16px', marginBottom: '28px' }}>
+        <div className="stat-card">
+          <span style={{ fontSize: '12px', fontWeight: 600, color: 'var(--text-tertiary)', textTransform: 'uppercase', marginBottom: '4px' }}>Published Listings</span>
+          <span style={{ fontFamily: 'var(--font-display)', fontSize: '26px', fontWeight: 800, color: 'var(--text-primary)' }}>{products.length}</span>
+        </div>
+        <div className="stat-card">
+          <span style={{ fontSize: '12px', fontWeight: 600, color: 'var(--text-tertiary)', textTransform: 'uppercase', marginBottom: '4px' }}>Total Units In Stock</span>
+          <span style={{ fontFamily: 'var(--font-display)', fontSize: '26px', fontWeight: 800, color: 'var(--emerald-400)' }}>{totalStockUnits}</span>
+        </div>
+        <div className="stat-card">
+          <span style={{ fontSize: '12px', fontWeight: 600, color: 'var(--text-tertiary)', textTransform: 'uppercase', marginBottom: '4px' }}>Catalog Inventory Value</span>
+          <span style={{ fontFamily: 'var(--font-display)', fontSize: '26px', fontWeight: 800, color: 'var(--blue-400)' }}>${totalStockValue.toFixed(2)}</span>
+        </div>
+      </div>
+
       {/* VIEW 1: INVENTORY MANAGEMENT */}
       {activeTab === 'inventory' && (
         <div style={{ display: 'grid', gridTemplateColumns: 'minmax(320px, 1fr) 1.6fr', gap: '28px', alignItems: 'start' }}>
           
           {/* Create/Edit Form */}
           <div className="glass-panel" style={{ padding: '30px' }}>
-            <h3 style={{ fontSize: '18px', fontWeight: '800', marginBottom: '6px', display: 'flex', alignItems: 'center', gap: '8px' }}>
-              <PlusCircle size={20} color="#38bdf8" />
+            <h3 style={{ fontFamily: 'var(--font-display)', fontSize: '18px', fontWeight: 800, marginBottom: '6px', display: 'flex', alignItems: 'center', gap: '8px' }}>
+              <PlusCircle size={20} color="var(--blue-400)" />
               {editingId ? 'Modify Product Listing' : 'Publish New Item'}
             </h3>
-            <p style={{ color: 'var(--text-muted)', fontSize: '13px', marginBottom: '24px' }}>
+            <p style={{ color: 'var(--text-secondary)', fontSize: '13px', marginBottom: '24px' }}>
               Changes will be synchronized via API Gateway and validated in real time.
             </p>
 
             <form onSubmit={handleSaveProduct} style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
               <div>
-                <label style={{ fontSize: '13px', fontWeight: '600', color: 'var(--text-muted)', marginBottom: '6px', display: 'block' }}>
+                <label style={{ fontSize: '13px', fontWeight: 600, color: 'var(--text-secondary)', marginBottom: '6px', display: 'block' }}>
                   Product Name
                 </label>
                 <input 
@@ -194,7 +237,7 @@ export default function VendorDashboard({ user, notify }) {
               </div>
 
               <div>
-                <label style={{ fontSize: '13px', fontWeight: '600', color: 'var(--text-muted)', marginBottom: '6px', display: 'block' }}>
+                <label style={{ fontSize: '13px', fontWeight: 600, color: 'var(--text-secondary)', marginBottom: '6px', display: 'block' }}>
                   Category
                 </label>
                 <select value={productForm.category} onChange={e => setProductForm({...productForm, category: e.target.value})}>
@@ -207,7 +250,7 @@ export default function VendorDashboard({ user, notify }) {
 
               <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '14px' }}>
                 <div>
-                  <label style={{ fontSize: '13px', fontWeight: '600', color: 'var(--text-muted)', marginBottom: '6px', display: 'block' }}>
+                  <label style={{ fontSize: '13px', fontWeight: 600, color: 'var(--text-secondary)', marginBottom: '6px', display: 'block' }}>
                     Price ($)
                   </label>
                   <input 
@@ -220,7 +263,7 @@ export default function VendorDashboard({ user, notify }) {
                   />
                 </div>
                 <div>
-                  <label style={{ fontSize: '13px', fontWeight: '600', color: 'var(--text-muted)', marginBottom: '6px', display: 'block' }}>
+                  <label style={{ fontSize: '13px', fontWeight: 600, color: 'var(--text-secondary)', marginBottom: '6px', display: 'block' }}>
                     Stock Units
                   </label>
                   <input 
@@ -234,7 +277,7 @@ export default function VendorDashboard({ user, notify }) {
               </div>
 
               <div>
-                <label style={{ fontSize: '13px', fontWeight: '600', color: 'var(--text-muted)', marginBottom: '6px', display: 'block' }}>
+                <label style={{ fontSize: '13px', fontWeight: 600, color: 'var(--text-secondary)', marginBottom: '6px', display: 'block' }}>
                   Description
                 </label>
                 <textarea 
@@ -267,8 +310,8 @@ export default function VendorDashboard({ user, notify }) {
           <div className="glass-panel" style={{ padding: '30px' }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '24px' }}>
               <div>
-                <h3 style={{ fontSize: '18px', fontWeight: '800' }}>Your Active Listings ({products.length})</h3>
-                <p style={{ color: 'var(--text-muted)', fontSize: '13px' }}>Enforces vendor ID ownership at microservice layer</p>
+                <h3 style={{ fontFamily: 'var(--font-display)', fontSize: '18px', fontWeight: 800 }}>Your Active Listings ({products.length})</h3>
+                <p style={{ color: 'var(--text-secondary)', fontSize: '13px' }}>Enforces vendor ownership at microservice layer</p>
               </div>
               <button className="btn-secondary" onClick={loadData}>
                 <RefreshCw size={15} /> Refresh
@@ -276,25 +319,25 @@ export default function VendorDashboard({ user, notify }) {
             </div>
 
             {loading ? (
-              <div style={{ textAlign: 'center', padding: '60px', color: 'var(--text-muted)' }}>Loading items...</div>
+              <div style={{ textAlign: 'center', padding: '60px', color: 'var(--text-secondary)' }}>Loading items...</div>
             ) : products.length === 0 ? (
-              <div style={{ textAlign: 'center', padding: '60px', color: 'var(--text-muted)' }}>
+              <div style={{ textAlign: 'center', padding: '60px', color: 'var(--text-secondary)' }}>
                 No listings created yet. Use the form to publish your first item.
               </div>
             ) : (
               <div style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
                 {products.map(p => (
                   <div key={p.id} style={{
-                    background: 'rgba(11, 17, 32, 0.7)', border: '1px solid var(--border-subtle)',
-                    padding: '18px 22px', borderRadius: '14px', display: 'flex', justifyContent: 'space-between', alignItems: 'center'
+                    background: 'var(--bg-elevated)', border: '1px solid var(--border-subtle)',
+                    padding: '18px 22px', borderRadius: 'var(--r-lg)', display: 'flex', justifyContent: 'space-between', alignItems: 'center'
                   }}>
                     <div>
                       <div style={{ display: 'flex', alignItems: 'center', gap: '10px', marginBottom: '6px' }}>
-                        <span style={{ fontSize: '16px', fontWeight: '700' }}>{p.name}</span>
+                        <span style={{ fontSize: '16px', fontWeight: 700 }}>{p.name}</span>
                         <span className="badge badge-blue">{p.category || 'General'}</span>
                       </div>
-                      <div style={{ fontSize: '13px', color: 'var(--text-muted)' }}>
-                        Price: <strong style={{ color: '#f8fafc' }}>${p.price?.toFixed(2)}</strong> • Inventory: <span style={{ color: p.quantity > 0 ? '#34d399' : '#fb7185', fontWeight: '600' }}>{p.quantity} units</span>
+                      <div style={{ fontSize: '13px', color: 'var(--text-secondary)' }}>
+                        Price: <strong style={{ color: 'var(--text-primary)' }}>${p.price?.toFixed(2)}</strong> • Inventory: <span style={{ color: p.quantity > 0 ? 'var(--emerald-400)' : 'var(--rose-400)', fontWeight: 600 }}>{p.quantity} units</span>
                       </div>
                     </div>
 
@@ -312,7 +355,7 @@ export default function VendorDashboard({ user, notify }) {
                       <button 
                         className="btn-danger" 
                         style={{ padding: '8px 14px' }}
-                        onClick={() => handleDeleteProduct(p.id)}
+                        onClick={() => setDeleteProductTarget(p)}
                       >
                         <Trash2 size={15} />
                       </button>
@@ -328,14 +371,14 @@ export default function VendorDashboard({ user, notify }) {
       {/* VIEW 2: STORE PROFILE */}
       {activeTab === 'profile' && (
         <div className="glass-panel" style={{ maxWidth: '640px', margin: '0 auto', padding: '36px' }}>
-          <h2 style={{ fontSize: '22px', fontWeight: '800', marginBottom: '8px' }}>Merchant Store Details</h2>
-          <p style={{ color: 'var(--text-muted)', fontSize: '13px', marginBottom: '24px' }}>
-            Store address is saved as an embedded <code style={{ color: '#38bdf8' }}>BusinessAddress</code> inside PostgreSQL Vendor Service.
+          <h2 style={{ fontFamily: 'var(--font-display)', fontSize: '22px', fontWeight: 800, marginBottom: '8px' }}>Merchant Store Details</h2>
+          <p style={{ color: 'var(--text-secondary)', fontSize: '13px', marginBottom: '24px' }}>
+            Store address is saved as an embedded <code style={{ color: 'var(--blue-400)' }}>BusinessAddress</code> inside PostgreSQL Vendor Service.
           </p>
 
           <form onSubmit={handleSaveProfile} style={{ display: 'flex', flexDirection: 'column', gap: '18px' }}>
             <div>
-              <label style={{ fontSize: '13px', fontWeight: '600', color: 'var(--text-muted)', marginBottom: '6px', display: 'block' }}>
+              <label style={{ fontSize: '13px', fontWeight: 600, color: 'var(--text-secondary)', marginBottom: '6px', display: 'block' }}>
                 Store / Brand Name
               </label>
               <input 
@@ -347,7 +390,7 @@ export default function VendorDashboard({ user, notify }) {
             </div>
 
             <div>
-              <label style={{ fontSize: '13px', fontWeight: '600', color: 'var(--text-muted)', marginBottom: '6px', display: 'block' }}>
+              <label style={{ fontSize: '13px', fontWeight: 600, color: 'var(--text-secondary)', marginBottom: '6px', display: 'block' }}>
                 Street Address
               </label>
               <input 
@@ -360,7 +403,7 @@ export default function VendorDashboard({ user, notify }) {
 
             <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '14px' }}>
               <div>
-                <label style={{ fontSize: '13px', fontWeight: '600', color: 'var(--text-muted)', marginBottom: '6px', display: 'block' }}>
+                <label style={{ fontSize: '13px', fontWeight: 600, color: 'var(--text-secondary)', marginBottom: '6px', display: 'block' }}>
                   City
                 </label>
                 <input 
@@ -371,7 +414,7 @@ export default function VendorDashboard({ user, notify }) {
                 />
               </div>
               <div>
-                <label style={{ fontSize: '13px', fontWeight: '600', color: 'var(--text-muted)', marginBottom: '6px', display: 'block' }}>
+                <label style={{ fontSize: '13px', fontWeight: 600, color: 'var(--text-secondary)', marginBottom: '6px', display: 'block' }}>
                   Country
                 </label>
                 <input 
@@ -389,6 +432,17 @@ export default function VendorDashboard({ user, notify }) {
           </form>
         </div>
       )}
+
+      {/* CONFIRM DELETE MODAL */}
+      <ConfirmModal
+        isOpen={!!deleteProductTarget}
+        onClose={() => setDeleteProductTarget(null)}
+        onConfirm={handleConfirmDelete}
+        title="Delete Listing"
+        message={`Are you sure you want to permanently remove "${deleteProductTarget?.name}"? This action cannot be reversed.`}
+        confirmLabel="Delete Product"
+        loading={deleting}
+      />
     </div>
   );
 }
