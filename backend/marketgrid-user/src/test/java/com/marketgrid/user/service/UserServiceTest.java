@@ -12,6 +12,8 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.security.crypto.password.PasswordEncoder;
 
+import java.util.Arrays;
+import java.util.List;
 import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -105,5 +107,75 @@ public class UserServiceTest {
         assertThatThrownBy(() -> userService.login("unknown@marketgrid.com", "password"))
                 .isInstanceOf(RuntimeException.class)
                 .hasMessageContaining("Invalid credentials");
+    }
+
+    @Test
+    @DisplayName("Should find user by email successfully")
+    void getUserByEmail_Success() {
+        when(userRepository.findByEmail("test@marketgrid.com")).thenReturn(Optional.of(sampleUser));
+
+        User user = userService.getUserByEmail("test@marketgrid.com");
+
+        assertThat(user).isNotNull();
+        assertThat(user.getName()).isEqualTo("Test User");
+    }
+
+    @Test
+    @DisplayName("Should throw exception when getting non-existent email (Negative Test)")
+    void getUserByEmail_NotFound_ThrowsException() {
+        when(userRepository.findByEmail("absent@marketgrid.com")).thenReturn(Optional.empty());
+
+        assertThatThrownBy(() -> userService.getUserByEmail("absent@marketgrid.com"))
+                .isInstanceOf(RuntimeException.class)
+                .hasMessageContaining("User not found");
+    }
+
+    @Test
+    @DisplayName("Should retrieve all users for administrative review")
+    void getAllUsers_ReturnsList() {
+        User u2 = new User();
+        u2.setId(2L);
+        u2.setName("User Two");
+        u2.setEmail("u2@marketgrid.com");
+
+        when(userRepository.findAll()).thenReturn(Arrays.asList(sampleUser, u2));
+
+        List<User> users = userService.getAllUsers();
+
+        assertThat(users).hasSize(2);
+        assertThat(users.get(0).getEmail()).isEqualTo("test@marketgrid.com");
+        assertThat(users.get(1).getEmail()).isEqualTo("u2@marketgrid.com");
+    }
+
+    @Test
+    @DisplayName("Should update user details and encode new password if provided")
+    void updateUser_Success() {
+        when(userRepository.findById(1L)).thenReturn(Optional.of(sampleUser));
+        when(passwordEncoder.encode("newPassword456")).thenReturn("hashedNewPassword");
+        when(userRepository.save(any(User.class))).thenAnswer(invocation -> invocation.getArgument(0));
+
+        User updateData = new User();
+        updateData.setName("Updated Name");
+        updateData.setEmail("updated@marketgrid.com");
+        updateData.setPassword("newPassword456");
+        updateData.setRole("ADMIN");
+
+        User updated = userService.updateUser(1L, updateData);
+
+        assertThat(updated.getName()).isEqualTo("Updated Name");
+        assertThat(updated.getEmail()).isEqualTo("updated@marketgrid.com");
+        assertThat(updated.getPassword()).isEqualTo("hashedNewPassword");
+        assertThat(updated.getRole()).isEqualTo("ADMIN");
+    }
+
+    @Test
+    @DisplayName("Should delete user by ID")
+    void deleteUser_Success() {
+        when(userRepository.existsById(1L)).thenReturn(true);
+        doNothing().when(userRepository).deleteById(1L);
+
+        userService.deleteUser(1L);
+
+        verify(userRepository, times(1)).deleteById(1L);
     }
 }

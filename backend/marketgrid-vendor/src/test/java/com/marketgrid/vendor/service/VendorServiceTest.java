@@ -11,6 +11,7 @@ import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
+import java.util.Arrays;
 import java.util.List;
 import java.util.Optional;
 
@@ -84,6 +85,60 @@ public class VendorServiceTest {
         assertThatThrownBy(() -> vendorService.getVendorById(999L))
                 .isInstanceOf(RuntimeException.class)
                 .hasMessageContaining("Vendor not found");
+    }
+
+    @Test
+    @DisplayName("Should retrieve vendor by authenticated email")
+    void getVendorByEmail_Success() {
+        when(vendorRepository.findByEmail("vendor@techcorp.com")).thenReturn(Optional.of(sampleVendor));
+
+        Vendor found = vendorService.getVendorByEmail("vendor@techcorp.com");
+
+        assertThat(found).isNotNull();
+        assertThat(found.getEmail()).isEqualTo("vendor@techcorp.com");
+    }
+
+    @Test
+    @DisplayName("Should retrieve all vendors for administrative view")
+    void getAllVendors_ReturnsList() {
+        Vendor v2 = new Vendor();
+        v2.setId(11L);
+        v2.setName("Second Vendor");
+
+        when(vendorRepository.findAll()).thenReturn(Arrays.asList(sampleVendor, v2));
+
+        List<Vendor> vendors = vendorService.getAllVendors();
+
+        assertThat(vendors).hasSize(2);
+        assertThat(vendors.get(0).getName()).isEqualTo("Tech Corp");
+    }
+
+    @Test
+    @DisplayName("Should search vendors by keyword")
+    void searchVendors_Success() {
+        when(vendorRepository.findByNameContainingIgnoreCase("tech")).thenReturn(List.of(sampleVendor));
+
+        List<Vendor> result = vendorService.searchVendors("tech");
+
+        assertThat(result).hasSize(1);
+        assertThat(result.get(0).getName()).isEqualTo("Tech Corp");
+    }
+
+    @Test
+    @DisplayName("Should update vendor profile information")
+    void updateVendor_Success() {
+        when(vendorRepository.findById(10L)).thenReturn(Optional.of(sampleVendor));
+        when(vendorRepository.save(any(Vendor.class))).thenAnswer(invocation -> invocation.getArgument(0));
+
+        Vendor updatePayload = new Vendor();
+        updatePayload.setName("Tech Corp International");
+        updatePayload.setAddress(new BusinessAddress("456 Innovation Blvd", "Austin", "USA"));
+
+        Vendor updated = vendorService.updateVendor(10L, updatePayload);
+
+        assertThat(updated.getName()).isEqualTo("Tech Corp International");
+        assertThat(updated.getAddress().getCity()).isEqualTo("Austin");
+        verify(vendorRepository, times(1)).save(sampleVendor);
     }
 
     @Test
