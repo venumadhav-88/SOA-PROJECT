@@ -1,162 +1,202 @@
-# MarketGrid — Service-Oriented Microservices E-Commerce Platform
+# MarketGrid 3.0 — Distributed SOA E-Commerce & Autonomous Resilience Platform
 
-A production-grade, distributed Service-Oriented Architecture (SOA) e-commerce system built with **Spring Boot 3**, **Spring Cloud (Eureka & API Gateway)**, **PostgreSQL**, **Resilience4j**, and **JWT-based Role-Based Access Control (RBAC)**.
+MarketGrid 3.0 is a full-stack, Service-Oriented Architecture (SOA) e-commerce platform built with **Spring Boot 3**, **Spring Cloud (Netflix Eureka & Reactive API Gateway)**, **PostgreSQL**, **Resilience4j**, and **React 19 (Vite)**.
 
----
-
-## 🏛 System Architecture Overview
-
-```
-                                      [ Clients / Frontend ]
-                                                 │
-                                                 ▼
-                        ┌──────────────────────────────────────────────────┐
-                        │        marketgrid-gateway (Port 8089)            │
-                        │  - Reactive WebFlux Spring Cloud Gateway         │
-                        │  - JWT Authentication & RBAC Authorization        │
-                        │  - Global CORS Configuration                     │
-                        │  - Header Sanitation (Drops X-Internal-Service)  │
-                        └────────────────────────┬─────────────────────────┘
-                                                 │ (Service Discovery via Eureka :8761)
-            ┌────────────────────────────────────┼────────────────────────────────────┐
-            ▼                                    ▼                                    ▼
-┌─────────────────────────┐          ┌─────────────────────────┐          ┌─────────────────────────┐
-│     marketgrid-user     │          │    marketgrid-vendor    │          │   marketgrid-product    │
-│       (Port 8081)       │          │       (Port 8082)       │          │       (Port 8083)       │
-│  - User Auth & RBAC     │          │  - Vendor Profiles      │          │  - Catalog Management   │
-│  - BCrypt Passwords     │          │  - Address Embedding    │          │  - Stock Reduction API  │
-│  - JWT Generation       │          │  - Ownership Enforced   │          │  - Custom JPA Queries   │
-└─────────────────────────┘          └─────────────────────────┘          └────────────┬────────────┘
-                                                                                       ▲ (Internal Call)
-                                                                                       │
-                                                                          ┌────────────┴────────────┐
-                                                                          │    marketgrid-order     │
-                                                                          │       (Port 8084)       │
-                                                                          │  - Order Placement Flow │
-                                                                          │  - OneToMany OrderItems │
-                                                                          │  - Resilience4j Circuit │
-                                                                          └─────────────────────────┘
-```
+Beyond standard multi-role e-commerce workflows, MarketGrid 3.0 embeds an **Autonomous Intelligence & Resilience Suite** directly into the service mesh—providing live topological observability, controlled chaos engineering, automated self-healing, natural-language product discovery, and a cryptographically chained audit ledger.
 
 ---
 
-## 👥 Team Responsibilities & Contributions
+## 💡 Key Idea & Vision
 
-| Team Member | Module / Role | Key Responsibilities & Contributions |
-| :--- | :--- | :--- |
-| **Member 1** | Service Discovery & Gateway | Eureka registry configuration, Spring Cloud Gateway routes, JWT reactive filters, CORS configurations, header sanitation |
-| **Member 2** | User Service & Security | JWT generation, BCrypt password hashing, user registration, role validation, Actuator health endpoints |
-| **Member 3** | Vendor Service & JPA Modeling | Vendor CRUD operations, ownership verification, embedded `BusinessAddress` entity, custom JPA search queries |
-| **Member 4** | Product Service & Catalog | Product CRUD, stock deduction endpoint, price/category filters, inter-service HTTP client |
-| **Member 5** | Order Service & Resilience | Order workflow orchestration, `@OneToMany` relational mapping (`Order` $\rightarrow$ `OrderItem`), Resilience4j circuit breaking & fallback |
+Modern distributed commerce systems fail in subtle ways: cascading timeouts, downstream inventory saturation, opaque failure states, and unverified audit trails. **MarketGrid 3.0** addresses these challenges by treating **resilience, observability, and auditability as first-class domain capabilities** rather than afterthoughts:
 
----
-
-## 📦 Microservices Breakdown
-
-### 1. Eureka Discovery Server (`marketgrid-eureka`)
-- **Port**: `8761`
-- **Role**: High-availability service discovery and health monitoring.
-
-### 2. API Gateway (`marketgrid-gateway`)
-- **Port**: `8089`
-- **Role**: Single entry-point with JWT authorization filter, CORS policy (`GET`, `POST`, `PUT`, `DELETE`, `OPTIONS`), and internal header stripping.
-
-### 3. User Service (`marketgrid-user`)
-- **Port**: `8081` | **Database**: PostgreSQL (`marketgrid_user`)
-- **Endpoints**:
-  - `POST /users/signup` (Status: `201 Created`, bean validation)
-  - `POST /users/login` (Status: `200 OK`, generates JWT)
-  - `GET /users/by-email?email=...` (Protected lookup)
-
-### 4. Vendor Service (`marketgrid-vendor`)
-- **Port**: `8082` | **Database**: PostgreSQL (`marketgrid_vendor`)
-- **Endpoints**:
-  - `POST /vendors` (Status: `201 Created`, creates profile with embedded address)
-  - `GET /vendors/{id}` (Vendor self-profile access)
-  - `GET /vendors` (Admin only: list or search with `?search=...`)
-  - `DELETE /vendors/{id}` (Vendor owner or Admin)
-
-### 5. Product Service (`marketgrid-product`)
-- **Port**: `8083` | **Database**: PostgreSQL (`marketgrid_product`)
-- **Endpoints**:
-  - `GET /products` (Public catalog; supports `?search=...` and `?category=...`)
-  - `GET /products/{id}` (Public product details)
-  - `POST /products` (Vendor only: creates item bound to vendor identity)
-  - `PUT /products/{id}` (Vendor only: updates existing product)
-  - `DELETE /products/{id}` (Vendor only: removes product)
-  - `PUT /products/{id}/stock` (Internal stock reduction via `X-Internal-Service: order-service`)
-
-### 6. Order Service (`marketgrid-order`)
-- **Port**: `8084` | **Database**: PostgreSQL (`marketgrid_order`)
-- **Key Features**:
-  - Relational `@OneToMany` mapping between `Order` and `OrderItem`.
-  - Transactional order creation (`@Transactional`).
-  - Resilience4j Circuit Breaker with graceful degradation fallback.
-- **Endpoints**:
-  - `POST /orders` (Status: `201 Created`, places order and reduces inventory)
-  - `GET /orders` (User only: lists user's order history)
-  - `GET /orders/{id}` (User only: order details with line items)
+1. **Decoupled SOA Core**: Independent microservices (`user`, `vendor`, `product`, `order`) with segregated PostgreSQL schemas, dynamic Eureka discovery, and a single Reactive WebFlux API Gateway enforcing stateless JWT & RBAC security.
+2. **Closed-Loop Self-Healing**: Instead of waiting for manual intervention when a downstream service degrades, a **Digital Twin** continuously probes mesh health, **Chaos Lab** safely stress-tests Resilience4j circuit breakers, and **Resilience Autopilot** diagnoses root causes and executes mitigations (`OBSERVE` → `RECOMMEND` → `APPROVED_AUTOMATION`).
+3. **Transparent Intent Commerce**: Shoppers can search using natural language (e.g., *"Best developer laptop under $1500 with 16GB RAM"*) via the **Intent Engine**, receiving ranked matches with explicit constraint-verification checklists.
+4. **Cryptographic Trust**: Every critical commerce and resilience event—orders, status transitions, chaos experiments, and autopilot remediations—is recorded in an append-only, SHA-256 hash-chained **Trust Ledger** whose integrity can be verified from Genesis to head.
 
 ---
 
-## 🛠 Standardized Response Format
+## ✨ Core Features
 
-Every API endpoint responds with the standardized `ApiResponse<T>` envelope:
-```json
-{
-  "success": true,
-  "message": "Operation successful",
-  "data": { ... },
-  "timestamp": "2026-11-28T18:45:00"
-}
-```
+### E-Commerce & Multi-Role Portals
+- **Customer Portal (`USER`)**: Browse & filter catalog, run natural-language Intent Search, manage a persistent shopping cart, place transactional orders with atomic stock deduction, and track order history.
+- **Merchant Studio (`VENDOR`)**: Manage store profile & embedded `BusinessAddress`, create/update/delete products with ownership enforcement, monitor inventory levels, and view incoming orders.
+- **Master Admin Console (`ADMIN`)**: Cluster-wide management of users, vendors, products, and orders, plus full access to the MarketGrid 3.0 Intelligence Suite.
 
-In the event of validation errors:
-```json
-{
-  "success": false,
-  "message": "Validation failed",
-  "data": {
-    "price": "Price must be greater than 0",
-    "name": "Product name cannot be blank"
-  },
-  "timestamp": "2026-11-28T18:45:00"
-}
+### MarketGrid 3.0 Intelligence Suite
+- **Digital Twin** (`/intelligence/digital-twin`): Live service mesh topology graph probing actuator health and latency across `:8761`, `:8089`, `:8081`–`:8084`, PostgreSQL connection health, JVM memory telemetry, and Resilience4j circuit breaker state.
+- **Chaos Lab** (`/intelligence/chaos/*`): Admin-controlled fault injection testbed (`LATENCY_INJECTION`, `SERVICE_DOWN_SIMULATION`, `TRAFFIC_SPIKE`, `CIRCUIT_TRIP_TEST`) with bounded execution (max 60s), emergency abort, and Trust Ledger logging.
+- **Resilience Autopilot** (`/intelligence/autopilot/*`): Telemetry-driven RCA and mitigation engine supporting three modes (`OBSERVE`, `RECOMMEND`, `APPROVED_AUTOMATION`) and protocols including `ENABLE_FALLBACK_CACHE`, `RESET_CIRCUIT_BREAKER`, and `SHED_NON_CRITICAL_TRAFFIC`.
+- **Intent Engine** (`/products/intent-search`): Deterministic natural-language query parser extracting budget bounds, categories, hardware specs, and target use-cases, scoring products with weighted criteria and match explanations.
+- **Trust Ledger** (`/intelligence/ledger/*`): Immutable SHA-256 hash-chained audit stream (`H_n = SHA-256(H_{n-1} + eventId + corrId + timestamp + eventType + payloadJson)`) with full-chain verification.
+
+### Security & Platform Engineering
+- **API Gateway (`:8089`)**: Reactive Spring Cloud Gateway with HMAC-SHA256 JWT validation, role-based route protection (`ADMIN`, `VENDOR`, `USER`), global CORS, and `RemoveRequestHeader=X-Internal-Service` edge sanitization.
+- **Inter-Service Resilience**: `OrderService` protects `marketgrid-product` calls with a Resilience4j `@CircuitBreaker` (`productService`) and graceful fallback handling.
+- **Standardized API Envelope**: Uniform `ApiResponse<T>` JSON structure (`success`, `message`, `data`, `timestamp`) across all services and global exception handlers.
+
+---
+
+## 🏛 System Architecture
+
+```mermaid
+flowchart TD
+    Client["React 19 + Vite Frontend (:3000)"] --> GW
+
+    subgraph Edge["Edge & Discovery"]
+        GW["marketgrid-gateway (:8089)<br/>Spring Cloud Gateway WebFlux<br/>JWT Auth, RBAC & Header Sanitation"]
+        EUK["marketgrid-eureka (:8761)<br/>Netflix Eureka Service Registry"]
+    end
+
+    subgraph Core["Core Domain Microservices"]
+        US["marketgrid-user (:8081)<br/>Auth, BCrypt & RBAC"]
+        VS["marketgrid-vendor (:8082)<br/>Merchant Profiles & Addresses"]
+        PS["marketgrid-product (:8083)<br/>Catalog, Stock & Intent Engine"]
+        OS["marketgrid-order (:8084)<br/>Orders, Circuit Breaker & Intelligence Suite"]
+    end
+
+    subgraph Intel["Intelligence Subsystems (hosted in Order Service)"]
+        DT["Digital Twin"]
+        CL["Chaos Lab"]
+        AP["Resilience Autopilot"]
+        TL["Trust Ledger (SHA-256)"]
+    end
+
+    subgraph DB["PostgreSQL (:5432)"]
+        DB_U[("marketgrid_user")]
+        DB_V[("marketgrid_vendor")]
+        DB_P[("marketgrid_product")]
+        DB_O[("marketgrid_order")]
+    end
+
+    GW <-->|Service Discovery| EUK
+    GW -->|/users/**| US
+    GW -->|/vendors/**| VS
+    GW -->|/products/**| PS
+    GW -->|/orders/** & /intelligence/**| OS
+
+    OS -.->|Resilience4j Circuit Breaker| PS
+    OS -.->|Identity Lookup| US
+    PS -.->|Vendor Verification| VS
+
+    OS --- DT & CL & AP & TL
+
+    US --> DB_U
+    VS --> DB_V
+    PS --> DB_P
+    OS --> DB_O
 ```
 
 ---
 
-## 🚀 How to Run the Project
+## 🛠 Tech Stack
+
+| Layer | Technologies |
+| :--- | :--- |
+| **Backend** | Java 17+, Spring Boot 3, Spring Cloud (Eureka Server/Client, Gateway WebFlux), Spring Data JPA, Spring Security, Resilience4j, JJWT, Maven |
+| **Database** | PostgreSQL (4 segregated databases: `marketgrid_user`, `marketgrid_vendor`, `marketgrid_product`, `marketgrid_order`) |
+| **Frontend** | React 19, Vite 8, Framer Motion, Lucide React |
+| **Testing** | JUnit 5, Mockito, Spring Boot Test |
+
+---
+
+## 📡 API Reference (via Gateway `:8089`)
+
+### Core Domain Endpoints
+- **User Service (`/users`)**: `POST /users/signup`, `POST /users/login`, `GET /users/by-email`, `GET /users` *(Admin)*, `GET/PUT/DELETE /users/{id}` *(Admin)*
+- **Vendor Service (`/vendors`)**: `POST /vendors`, `GET /vendors` *(Admin)*, `GET/PUT/DELETE /vendors/{id}`, `GET /vendors/by-email`
+- **Product Service (`/products`)**: `GET /products` *(supports `?search=` & `?category=`)*, `GET /products/{id}`, `POST /products` *(Vendor/Admin)*, `PUT/DELETE /products/{id}` *(Vendor/Admin)*, `PUT /products/{id}/stock` *(Internal)*, `POST/GET /products/intent-search` *(Public)*
+- **Order Service (`/orders`)**: `POST /orders`, `GET /orders`, `GET /orders/{id}`, `PUT /orders/{id}/status` *(Admin)*, `DELETE /orders/{id}` *(Admin)*
+
+### Intelligence Endpoints (`/intelligence/**`, `ADMIN` role required)
+- **Digital Twin**: `GET /intelligence/digital-twin`
+- **Chaos Lab**: `POST /intelligence/chaos/start`, `POST /intelligence/chaos/abort`, `GET /intelligence/chaos/active`, `GET /intelligence/chaos/history`
+- **Resilience Autopilot**: `GET /intelligence/autopilot/status`, `POST /intelligence/autopilot/mode`, `POST /intelligence/autopilot/mitigate`
+- **Trust Ledger**: `GET /intelligence/ledger/events`, `GET /intelligence/ledger/verify`, `POST /intelligence/ledger/event`
+
+---
+
+## 📁 Project Structure
+
+```text
+SOA-PROJECT/
+├── backend/
+│   ├── marketgrid-eureka/     # Service Discovery Server (:8761)
+│   ├── marketgrid-gateway/    # Reactive API Gateway & JWT Security (:8089)
+│   ├── marketgrid-user/       # User Auth & RBAC Service (:8081)
+│   ├── marketgrid-vendor/     # Merchant Profile Service (:8082)
+│   ├── marketgrid-product/    # Catalog, Stock & Intent Engine (:8083)
+│   └── marketgrid-order/      # Orders, Resilience4j & Intelligence Suite (:8084)
+└── frontend/
+    ├── public/                # Static assets & product imagery
+    └── src/
+        ├── api.js             # Gateway API client
+        ├── App.jsx            # Root layout, auth state & role routing
+        └── components/        # Landing, Auth, Dashboards & Intelligence views
+```
+
+---
+
+## 🚀 Getting Started
 
 ### Prerequisites
-1. **Java 17+** (JDK 17 or JDK 21/24)
-2. **Maven 3.8+**
-3. **PostgreSQL** running on `localhost:5432` with databases created:
-   - `marketgrid_user`
-   - `marketgrid_vendor`
-   - `marketgrid_product`
-   - `marketgrid_order`
+- **Java 17+** (JDK 17 or newer)
+- **Maven 3.8+**
+- **Node.js 18+** & **npm**
+- **PostgreSQL** running on `localhost:5432`
 
-### Startup Sequence
-Run each service in separate terminal windows in this exact order:
-1. **Eureka Server**:
+### 1. Database Setup
+Create the four PostgreSQL databases:
+```sql
+CREATE DATABASE marketgrid_user;
+CREATE DATABASE marketgrid_vendor;
+CREATE DATABASE marketgrid_product;
+CREATE DATABASE marketgrid_order;
+```
+*(Update `spring.datasource.username` and `spring.datasource.password` in each service's `src/main/resources/application.properties` if your local credentials differ.)*
+
+### 2. Start Backend Services
+Run each service in a separate terminal in this order:
+
+1. **Eureka Registry (`:8761`)**:
    ```bash
    cd backend/marketgrid-eureka
    mvn spring-boot:run
    ```
-   *Verify registry is live at http://localhost:8761*
-
-2. **Core Microservices**:
+2. **Core Microservices (`:8081`–`:8084`)**:
    ```bash
    cd backend/marketgrid-user && mvn spring-boot:run
    cd backend/marketgrid-vendor && mvn spring-boot:run
    cd backend/marketgrid-product && mvn spring-boot:run
    cd backend/marketgrid-order && mvn spring-boot:run
    ```
-
-3. **API Gateway**:
+3. **API Gateway (`:8089`)**:
    ```bash
    cd backend/marketgrid-gateway
    mvn spring-boot:run
    ```
+
+### 3. Start Frontend (`:3000`)
+```bash
+cd frontend
+npm install
+npm run dev
+```
+Open `http://localhost:3000` in your browser.
+
+### Default Credentials
+On startup, `marketgrid-user` automatically seeds a Master Admin account via `DataInitializer`:
+- **Email**: `admin@marketgrid.com`
+- **Password**: `admin123`
+
+Customers (`USER`) and Merchants (`VENDOR`) can register directly through the Sign Up screen.
+
+---
+
+## 🧪 Running Tests
+
+Each backend microservice includes JUnit 5 & Mockito unit/controller tests. Run tests in any service directory with:
+```bash
+mvn test
+```
